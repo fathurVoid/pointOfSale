@@ -1,7 +1,7 @@
 # Point of Sale Management System
 
-> **Status proyek:** Tahap 1 — Fondasi repositori dan dokumentasi.
-> Aplikasi Laravel, React, Docker, autentikasi, transaksi, dan laporan **belum diimplementasikan** dan belum dapat dijalankan.
+> **Status proyek:** Tahap 2 — Scaffolding lingkungan development lokal (in progress, belum di-commit).
+> Fondasi repositori Fase 1 selesai dan terintegrasi ke `develop` (PR #1 merged). Scaffolding lokal Laravel 13, React + Vite + Tailwind CSS, PostgreSQL 18, dan Docker Compose sudah ada di branch kerja Fase 2, namun autentikasi, modul bisnis POS, dan deployment produksi **belum diimplementasikan**.
 
 ## 1. Judul Proyek
 
@@ -94,28 +94,50 @@ Keputusan teknologi di atas telah disetujui oleh tim. Perubahan terhadap stack m
 
 ```text
 pointOfSale/
-├── backend/                 # Direncanakan: aplikasi Laravel API
-│   └── .gitkeep
-├── frontend/                # Direncanakan: aplikasi React + Vite
-│   └── .gitkeep
-├── docker/
-│   ├── php/                 # Direncanakan: konfigurasi image PHP
-│   │   └── .gitkeep
-│   └── caddy/               # Direncanakan: konfigurasi Caddy
-│       └── .gitkeep
-├── docs/
-│   ├── architecture.md      # Dokumentasi arsitektur sistem
-│   └── decisions.md         # Dokumentasi keputusan teknis
+├── .dockerignore
+├── .editorconfig
+├── .gitattributes
+├── .github/
+│   ├── ISSUE_TEMPLATE/
+│   │   ├── bug_report.md
+│   │   └── feature_request.md
+│   └── pull_request_template.md
 ├── .gitignore
-└── README.md
+├── .env.example                    # Template env Compose (root)
+├── README.md
+├── compose.yaml                    # Docker Compose lokal Phase 2
+├── backend/                        # Scaffold Laravel 13 (API)
+│   ├── .env.example
+│   ├── app/ bootstrap/ config/ database/
+│   ├── public/ resources/ routes/ storage/ tests/
+│   ├── artisan
+│   ├── composer.json
+│   └── ...
+├── frontend/                       # Scaffold React 19 + Vite 8 + Tailwind 4
+│   ├── index.html
+│   ├── package.json
+│   ├── vite.config.js
+│   └── src/
+├── docker/
+│   ├── php/                        # Dockerfile/entrypoint/php.ini API lokal
+│   │   ├── Dockerfile
+│   │   ├── entrypoint.sh
+│   │   └── php.ini
+│   └── caddy/                      # Placeholder; Caddy produksi belum dikonfigurasi
+│       └── .gitkeep
+└── docs/
+    ├── architecture.md
+    ├── decisions.md
+    └── local-development.md
 ```
 
 Catatan:
 
-- Folder `backend/`, `frontend/`, dan `docker/` saat ini hanya berisi placeholder.
-- File `docker-compose.yml` dan `docker-compose.prod.yml` **belum dibuat** pada tahap ini.
-- Aplikasi Laravel dan React **belum di-scaffold**.
-- Migrasi dan seeder database **belum dibuat**.
+- `backend/` berisi scaffold Laravel 13 untuk development lokal Docker; modul bisnis POS belum diimplementasikan.
+- `frontend/` berisi scaffold React + Vite + Tailwind CSS; UI/fitur POS belum diimplementasikan.
+- `compose.yaml` mendefinisikan service lokal `db`, `api`, dan `frontend`.
+- `docker/caddy/` masih placeholder; reverse proxy/HTTPS produksi belum dikonfigurasi.
+- File `.env` lokal dan `backend/.env` bersifat gitignored dan tidak boleh di-commit.
 
 ## 8. Ringkasan Tanggung Jawab Tim
 
@@ -139,55 +161,53 @@ Catatan:
 
 ### Sudah tersedia
 
-- Repositori Git telah diinisialisasi.
-- Remote GitHub telah dikonfigurasi.
-- Branch `main` tersedia.
-- Branch `develop` dan `feature/project-foundation` disiapkan untuk alur kerja pengembangan.
-- Struktur direktori monorepo dasar telah dibuat.
-- File `.gitignore` tingkat root telah disiapkan.
-- Dokumentasi arsitektur dan keputusan teknis telah disiapkan.
+- Repositori Git telah diinisialisasi dan remote GitHub dikonfigurasi.
+- Struktur monorepo dasar dan dokumen fondasi Fase 1 tersedia.
+- PR #1 (Phase 1 foundation) merged ke `develop`.
+- Branch kerja Fase 2: `feature/docker-local-environment` (lokal, pekerjaan scaffolding belum di-commit/push/PR).
+- Scaffold Laravel 13 di `backend/` (migrasi default Laravel ada, belum dimodifikasi/dijalankan; ownership Person 2 tetap berlaku).
+- Scaffold React 19 + Vite 8 + Tailwind CSS 4 di `frontend/`.
+- Docker Compose lokal (`compose.yaml`) untuk `db` (PostgreSQL 18), `api` (PHP 8.5 CLI), `frontend` (Node 24).
+- Docker PHP lokal: `docker/php/Dockerfile`, `entrypoint.sh`, `php.ini`.
+- Vite dev proxy lokal: `/api`, `/sanctum`, `/up` -> `http://api:8000`.
+- Dokumentasi lokal: `docs/local-development.md`.
 
-### Belum tersedia
+### Belum tersedia / belum diimplementasikan
 
-- Aplikasi Laravel 13.
-- Aplikasi React + Vite.
-- Konfigurasi Tailwind CSS.
-- Konfigurasi Docker dan Docker Compose.
-- Container PostgreSQL.
-- Migrasi dan seeder database.
-- Autentikasi dan logout.
-- Middleware otorisasi peran.
-- Pengelolaan akun kasir.
-- Implementasi activity logging.
-- Fitur stok, transaksi, pembatalan, struk, dan laporan.
-- Konfigurasi Caddy.
-- Deployment VPS dan HTTPS.
+- Laravel Sanctum SPA cookie authentication dan alur login/logout.
+- Middleware otorisasi peran Owner/Kasir.
+- Kontrak API POS dan endpoint bisnis.
+- Migrasi/seeder bisnis utama milik Person 2 (termasuk `users`) — belum dibuat/dijalankan oleh Person 1.
+- Modul POS: kategori, produk, stok, transaksi, pembatalan, struk, laporan, dashboard.
+- Konfigurasi Caddy, HTTPS, deployment VPS produksi.
 - Pengujian otomatis dan pipeline CI/CD.
 
 ## 10. Rencana Instruksi Setup
 
-Bagian ini masih berupa rencana. Instruksi setup yang dapat dijalankan akan ditambahkan setelah aplikasi dan konfigurasi Docker tersedia.
+Instruksi setup lokal Docker Fase 2 tersedia di [`docs/local-development.md`](docs/local-development.md). Setup aplikasi bisnis POS lengkap masih belum tersedia.
 
-### Prasyarat yang direncanakan
+### Prasyarat (local dev Docker)
 
 - Git
-- PHP 8.5 dan Composer
-- Node.js dan npm
-- Docker Desktop atau Docker Engine dengan Docker Compose
-- PostgreSQL 18, baik melalui Docker maupun instalasi lokal
+- Docker Desktop (atau Docker Engine) dengan Docker Compose v2
 - Akses ke repositori GitHub
 
-### Langkah setup yang direncanakan
+Instalasi PHP/Composer/Node.js/PostgreSQL di host **tidak wajib** untuk workflow Docker lokal normal.
 
-1. Clone repositori.
-2. Siapkan file environment berdasarkan `.env.example`.
-3. Jalankan container PostgreSQL, Laravel, React, dan Caddy melalui Docker Compose.
-4. Jalankan migrasi dan seeder database.
-5. Jalankan frontend React dan backend Laravel.
-6. Lakukan login menggunakan akun awal yang disediakan oleh seeder.
-7. Jalankan pengujian dan validasi.
+### Langkah setup lokal (Phase 2 scaffolding)
 
-Langkah-langkah di atas **belum dapat dijalankan** karena implementasi aplikasi dan Docker belum tersedia.
+1. Clone repositori dan checkout branch yang sesuai.
+2. Siapkan file environment Compose: salin `.env.example` menjadi `.env`.
+3. Jalankan `docker compose up -d --build`.
+4. Cek status dengan `docker compose ps`.
+5. Akses frontend: `http://localhost:5173`.
+6. Cek API health: `http://localhost:8000/up` (atau gunakan `APP_PORT` jika port 8000 konflik di Windows).
+
+### Belum tersedia / tidak boleh dijalankan
+
+- Migrasi/seeder bisnis POS (ownership Person 2) — **jangan dijalankan** selama Phase 2 tanpa koordinasi/persetujuan eksplisit.
+- Login/auth Sanctum, endpoint bisnis POS, transaksi, pembatalan, struk, dan laporan — belum diimplementasikan.
+- Konfigurasi Caddy/HTTPS/deployment VPS — belum dikonfigurasi.
 
 ## 11. Alur Kerja Git
 
