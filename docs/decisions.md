@@ -1,0 +1,283 @@
+# Keputusan Teknis — Point of Sale Management System
+
+> **Status:** Keputusan yang tercantum di bawah ini telah disetujui untuk ruang lingkup proyek saat ini. Implementasi belum dilakukan pada Tahap 1.
+
+## 1. Ringkasan Keputusan yang Disetujui
+
+| Topik | Keputusan yang Disetujui |
+|---|---|
+| Arsitektur repositori | Monorepo |
+| Backend | Laravel 13 |
+| Runtime PHP | PHP 8.5 |
+| Frontend | React |
+| Frontend tooling | Vite |
+| Styling | Tailwind CSS |
+| Database | PostgreSQL 18 |
+| Autentikasi | Laravel Sanctum SPA Cookie Authentication |
+| Arsitektur API | REST API |
+| Reverse proxy | Caddy |
+| Strategi branch | `main` / `develop` / `feature/*` / `fix/*` |
+| Activity logging | Tabel kustom `activity_logs` |
+| Migrasi users | Dimiliki oleh Person 2 |
+| Migrasi database utama | Dimiliki oleh Person 2 |
+
+## 2. Rincian Keputusan
+
+### 2.1 Arsitektur Repositori — Monorepo
+
+**Keputusan:** Backend dan frontend disimpan dalam satu repositori.
+
+**Alasan:**
+
+- Memudahkan koordinasi enam anggota tim dalam satu tempat.
+- Menyederhanakan review Pull Request lintas backend dan frontend.
+- Memungkinkan dokumentasi, konfigurasi Docker, dan kontrak API berada dekat dengan kode.
+- Mengurangi overhead pengelolaan beberapa repositori pada tahap awal.
+
+**Konsekuensi:**
+
+- Perlu struktur direktori dan batas kepemilikan yang jelas.
+- Perubahan lintas backend dan frontend dapat terjadi dalam satu Pull Request.
+- Pipeline CI/CD harus menangani lebih dari satu teknologi.
+- Konflik harus diminimalkan melalui pembagian modul dan branch yang disiplin.
+
+### 2.2 Backend — Laravel 13
+
+**Keputusan:** Backend menggunakan Laravel 13 sebagai REST API.
+
+**Alasan:**
+
+- Ekosistem Laravel mendukung autentikasi, validasi, ORM, migrasi, dan testing.
+- Sanctum tersedia sebagai solusi autentikasi resmi untuk SPA.
+- Struktur aplikasi mendukung pembagian domain bisnis yang jelas.
+
+**Konsekuensi:**
+
+- Backend harus mengikuti konvensi Laravel dan versi PHP yang kompatibel.
+- Composer dan dependency backend harus dipin.
+- Perubahan framework harus melalui keputusan tim.
+
+### 2.3 Runtime PHP — PHP 8.5
+
+**Keputusan:** Runtime backend menggunakan PHP 8.5.
+
+**Alasan:**
+
+- Menyelaraskan lingkungan pengembangan dan produksi pada versi PHP yang telah disetujui.
+- Memanfaatkan dukungan fitur dan perbaikan keamanan pada versi tersebut.
+
+**Konsekuensi:**
+
+- Versi Laravel yang dipilih harus mendukung PHP 8.5.
+- Host PHP saat ini belum memiliki ekstensi `pdo_pgsql`; hal ini harus diselesaikan melalui konfigurasi host atau image Docker.
+- Image Docker PHP harus dipin dan diuji.
+
+### 2.4 Frontend — React + Vite
+
+**Keputusan:** Frontend menggunakan React dengan Vite.
+
+**Alasan:**
+
+- React mendukung pembangunan antarmuka berbasis komponen.
+- Vite memberikan pengalaman pengembangan yang cepat dan build produksi yang efisien.
+- Ekosistem React selaras dengan kebutuhan SPA dan aplikasi responsif.
+
+**Konsekuensi:**
+
+- Perlu konfigurasi routing, state management, dan API client.
+- Perlu strategi build dan penyajian aset statis di produksi.
+- Node.js dan npm harus tersedia serta dapat dijalankan di lingkungan pengembangan.
+
+### 2.5 Styling — Tailwind CSS
+
+**Keputusan:** Styling menggunakan Tailwind CSS.
+
+**Alasan:**
+
+- Mempercepat pembangunan antarmuka yang konsisten.
+- Mendukung pendekatan utility-first yang mudah dikomunikasikan dalam tim.
+- Mudah diintegrasikan dengan React dan Vite.
+
+**Konsekuensi:**
+
+- Perlu konfigurasi Tailwind dan konvensi desain.
+- Perlu konsistensi penggunaan class dan komponen.
+- Konfigurasi build frontend harus mencakup pemrosesan Tailwind.
+
+### 2.6 Database — PostgreSQL 18
+
+**Keputusan:** Database menggunakan PostgreSQL 18.
+
+**Alasan:**
+
+- Mendukung kebutuhan data relasional dan query analitik.
+- Memiliki dukungan JSONB untuk kebutuhan activity log dan data fleksibel.
+- Sesuai dengan stack yang telah disetujui tim.
+
+**Konsekuensi:**
+
+- Backend membutuhkan ekstensi PHP `pdo_pgsql`.
+- Versi image PostgreSQL harus dipin.
+- PostgreSQL produksi tidak boleh diekspos langsung ke internet.
+- Perlu strategi backup, restore, dan migrasi data.
+
+### 2.7 Autentikasi — Laravel Sanctum SPA Cookie Authentication
+
+**Keputusan:** Autentikasi menggunakan Sanctum dengan mekanisme SPA cookie.
+
+**Alasan:**
+
+- Cocok untuk SPA React yang berkomunikasi dengan Laravel API.
+- Memanfaatkan session cookie dan perlindungan CSRF.
+- Menghindari penyimpanan token API jangka panjang di browser jika tidak diperlukan.
+
+**Konsekuensi:**
+
+- Konfigurasi cookie, domain, CORS, dan CSRF harus konsisten.
+- Frontend dan backend perlu berada dalam konteks origin yang mendukung cookie authentication.
+- Detail kebutuhan migrasi `personal_access_tokens` harus dikonfirmasi.
+- Endpoint login dan logout harus diuji dengan skenario cookie dan CSRF.
+
+### 2.8 Arsitektur API — REST API
+
+**Keputusan:** Komunikasi frontend dan backend menggunakan REST API.
+
+**Alasan:**
+
+- Sederhana, mudah dipahami, dan sesuai untuk kebutuhan aplikasi CRUD dan transaksi.
+- Memudahkan dokumentasi endpoint dan pengujian.
+- Mendukung pemisahan frontend dan backend.
+
+**Konsekuensi:**
+
+- Perlu kontrak endpoint, format request/response, dan kode error yang konsisten.
+- Perlu strategi versioning API jika terjadi perubahan besar.
+- Perlu validasi dan otorisasi pada setiap endpoint.
+
+### 2.9 Reverse Proxy — Caddy
+
+**Keputusan:** Caddy digunakan sebagai reverse proxy produksi.
+
+**Alasan:**
+
+- Konfigurasi relatif sederhana.
+- Mendukung HTTPS otomatis.
+- Dapat menangani routing API dan penyajian aset statis.
+
+**Konsekuensi:**
+
+- Domain harus mengarah ke VPS.
+- Port `80` dan `443` harus tersedia.
+- Sertifikat dan konfigurasi Caddy perlu volume persisten.
+- Konfigurasi Caddy belum dibuat pada Tahap 1.
+
+### 2.10 Strategi Branch — `main` / `develop` / `feature/*` / `fix/*`
+
+**Keputusan:** Menggunakan branch `main` untuk kode stabil, `develop` untuk integrasi, `feature/*` untuk fitur, dan `fix/*` untuk perbaikan.
+
+**Alasan:**
+
+- Memisahkan kode stabil dari pekerjaan yang sedang berjalan.
+- Mendukung integrasi melalui Pull Request.
+- Memudahkan review oleh Person 3.
+
+**Konsekuensi:**
+
+- Pengembangan tidak boleh dilakukan langsung di `main`.
+- Setiap integrasi memerlukan Pull Request.
+- Branch protection dan aturan review perlu disepakati.
+- Operasi Git yang mengubah state memerlukan persetujuan eksplisit.
+
+### 2.11 Activity Logging — Tabel Kustom `activity_logs`
+
+**Keputusan:** Activity logging menggunakan tabel kustom `activity_logs`.
+
+**Alasan:**
+
+- Kebutuhan audit dapat disesuaikan dengan domain aplikasi.
+- Tidak menambah dependency eksternal.
+- Memudahkan pencatatan aktivitas autentikasi dan pengelolaan kasir.
+
+**Konsekuensi:**
+
+- Tabel dan implementasi harus dibuat serta diuji.
+- Migrasi harus dikoordinasikan dengan Person 2 karena mereferensikan `users.id`.
+- Perlu kebijakan retensi, privasi, dan larangan mencatat data sensitif.
+- Migrasi belum dibuat pada Tahap 1.
+
+### 2.12 Migrasi Users — Dimiliki Person 2
+
+**Keputusan:** Migrasi tabel `users` dimiliki dan dikelola oleh Person 2.
+
+**Alasan:**
+
+- Menjaga kepemilikan skema database utama pada satu anggota tim.
+- Menghindari konflik migrasi dan duplikasi definisi.
+- Memastikan kontrak pengguna konsisten dengan modul lain.
+
+**Konsekuensi:**
+
+- Person 1 tidak boleh membuat atau memodifikasi migrasi `users`.
+- Kontrak kolom harus disepakati sebelum autentikasi dan pengelolaan kasir diimplementasikan.
+- Perubahan skema harus melalui koordinasi dan review.
+
+### 2.13 Migrasi Database Utama — Dimiliki Person 2
+
+**Keputusan:** Tujuh migrasi database utama dan seeder utama dimiliki Person 2.
+
+**Alasan:**
+
+- Menjaga konsistensi skema utama.
+- Mengurangi risiko konflik antaranggota tim.
+- Memusatkan tanggung jawab struktur data inti.
+
+**Konsekuensi:**
+
+- Person 1 hanya membuat migrasi terpisah yang menjadi tanggung jawabnya, yaitu `activity_logs`, setelah koordinasi.
+- Modul lain bergantung pada skema yang disediakan Person 2.
+- Perubahan skema harus dikoordinasikan lintas tim.
+
+## 3. Keputusan yang Belum Diselesaikan
+
+Keputusan berikut belum ditetapkan dan tidak boleh dianggap final:
+
+1. **Domain produksi dan penyedia VPS**
+   - Nama domain, DNS, dan penyedia belum ditentukan.
+
+2. **Konfigurasi Docker**
+   - Nama service, port host, versi image, health check, dan volume belum ditentukan.
+   - `docker-compose.yml` dan `docker-compose.prod.yml` belum dibuat.
+
+3. **Konfigurasi Caddy untuk pengembangan lokal**
+   - Apakah Caddy digunakan langsung pada pengembangan lokal atau diganti proxy pengembangan lain.
+
+4. **Kontrak API**
+   - Format response, kode error, versioning, dan dokumentasi endpoint belum ditentukan.
+
+5. **Seeding akun Owner awal**
+   - Apakah akun Owner dibuat oleh seeder Person 2 atau melalui mekanisme terpisah yang dikoordinasikan.
+
+6. **Migrasi Sanctum**
+   - Apakah `personal_access_tokens` diperlukan untuk alur SPA cookie dan siapa yang memiliki migrasinya.
+
+7. **Foreign key activity log**
+   - Perilaku penghapusan data pengguna yang direferensikan `activity_logs` belum ditentukan.
+
+8. **Retensi dan backup activity log**
+   - Lama penyimpanan, strategi arsip, dan backup belum ditentukan.
+
+9. **CI/CD dan pengujian otomatis**
+   - Pipeline, cakupan pengujian, dan tools belum ditentukan.
+
+10. **Branch protection GitHub**
+    - Aturan protection, reviewer wajib, dan status check belum dikonfigurasi.
+
+11. **Lokasi dokumentasi final**
+    - Dokumentasi proyek berada di repositori, sementara salinan audit eksternal berada di luar repositori. Strategi sinkronisasi belum ditentukan.
+
+## 4. Prinsip Perubahan Keputusan
+
+- Keputusan yang sudah disetujui tidak boleh diganti tanpa persetujuan tim.
+- Keputusan baru harus dicatat di dokumen ini.
+- Keputusan yang belum diselesaikan harus dibahas sebelum implementasi terkait dimulai.
+- Implementasi tidak boleh mengandalkan asumsi yang tidak tercatat.
