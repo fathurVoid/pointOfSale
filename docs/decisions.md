@@ -1,6 +1,6 @@
 # Keputusan Teknis — Point of Sale Management System
 
-> **Status:** Keputusan yang tercantum di bawah ini telah disetujui untuk ruang lingkup proyek saat ini. Implementasi belum dilakukan pada Tahap 1.
+> **Status:** Keputusan yang tercantum di bawah ini telah disetujui untuk ruang lingkup proyek saat ini. Fase 1 fondasi selesai; Fase 2 scaffolding development lokal sudah diimplementasikan di branch kerja (`feature/docker-local-environment`, belum di-commit/PR). Keputusan yang belum diselesaikan tetap tercantum terpisah dan tidak boleh dianggap final.
 
 ## 1. Ringkasan Keputusan yang Disetujui
 
@@ -237,6 +237,31 @@
 - Modul lain bergantung pada skema yang disediakan Person 2.
 - Perubahan skema harus dikoordinasikan lintas tim.
 
+### 2.14 Lingkungan Development Lokal Docker (Fase 2)
+
+**Keputusan:** Phase 2 mengimplementasikan scaffolding development lokal dengan Docker Compose.
+
+**Rincian yang diimplementasikan (local dev):**
+- Nama file Compose: `compose.yaml`.
+- Service lokal: `db`, `api`, `frontend`.
+- `db`: `postgres:18-alpine`, internal port `5432`, tidak dipublish ke host, volume persisten `db_data`.
+- `api`: PHP 8.5 CLI image build dari `docker/php/Dockerfile`, `php artisan serve` pada `0.0.0.0:8000`, host port default `${APP_PORT:-8000}`.
+- `frontend`: `node:24-bookworm-slim`, Vite dev server pada `5173`, host port default `${FRONTEND_PORT:-5173}`.
+- Network internal: `pos_network`.
+- Named volumes: `db_data`, `backend_vendor`, `frontend_node_modules`.
+- Vite proxy dev: `/api`, `/sanctum`, `/up` -> `http://api:8000`.
+- Healthcheck API menggunakan `GET /up`; `GET /api/health` adalah endpoint sementara dev-only, bukan kontrak API POS resmi.
+
+**Alasan:**
+- Menyediakan lingkungan lokal reproducible untuk tim.
+- Menjaga PostgreSQL tetap internal pada jaringan Docker.
+- Memudahkan integrasi frontend-backend lokal sebelum auth/business modules.
+
+**Konsekuensi:**
+- Caddy produksi **belum diimplementasikan**.
+- Sanctum, RBAC, dan modul bisnis **belum diimplementasikan**.
+- Konfigurasi ini khusus local development; keputusan produksi tetap terpisah.
+
 ## 3. Keputusan yang Belum Diselesaikan
 
 Keputusan berikut belum ditetapkan dan tidak boleh dianggap final:
@@ -244,12 +269,12 @@ Keputusan berikut belum ditetapkan dan tidak boleh dianggap final:
 1. **Domain produksi dan penyedia VPS**
    - Nama domain, DNS, dan penyedia belum ditentukan.
 
-2. **Konfigurasi Docker**
-   - Nama service, port host, versi image, health check, dan volume belum ditentukan.
-   - `docker-compose.yml` dan `docker-compose.prod.yml` belum dibuat.
+2. **Konfigurasi Docker produksi / hardening**
+   - `compose.yaml` lokal Phase 2 sudah ada, tetapi konfigurasi production Compose/image hardening, strategi build artifact, secrets management, backup/restore, dan observability belum ditentukan.
+   - `docker-compose.prod.yml` (jika dipilih) belum dibuat.
 
-3. **Konfigurasi Caddy untuk pengembangan lokal**
-   - Apakah Caddy digunakan langsung pada pengembangan lokal atau diganti proxy pengembangan lain.
+3. **Konfigurasi Caddy produksi**
+   - Caddy tidak digunakan pada local dev Phase 2 (local dev memakai Vite dev server + Laravel artisan serve). Konfigurasi Caddy produksi, routing, TLS, dan serving aset produksi belum diimplementasikan.
 
 4. **Kontrak API**
    - Format response, kode error, versioning, dan dokumentasi endpoint belum ditentukan.

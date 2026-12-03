@@ -1,6 +1,6 @@
 # Arsitektur Sistem — Point of Sale Management System
 
-> **Status:** Dokumen perencanaan. Arsitektur yang dijelaskan di sini **belum diimplementasikan** pada Tahap 1.
+> **Status:** Dokumen arsitektur hidup. Fase 1 fondasi selesai; Fase 2 scaffolding lingkungan development lokal sudah diimplementasikan di branch kerja (`feature/docker-local-environment`, belum di-commit/PR). Komponen produksi dan modul bisnis masih planned/belum diimplementasikan.
 
 ## 1. Ringkasan Sistem
 
@@ -25,6 +25,26 @@ Prinsip utama:
 - Otorisasi dan validasi utama berada di backend.
 - Frontend hanya menampilkan atau menyembunyikan elemen berdasarkan hak akses, tetapi bukan sebagai satu-satunya pengaman.
 - Konfigurasi sensitif disimpan melalui environment variable, bukan di dalam source code.
+
+## 1A. Status Implementasi (Fase 2)
+
+**Implemented locally (Phase 2 scaffolding):**
+- Laravel 13 scaffold di `backend/` (PHP 8.5 CLI di container API).
+- React 19 + Vite 8 + Tailwind CSS 4 scaffold di `frontend/`.
+- PostgreSQL 18 Alpine sebagai service Docker internal (`db`).
+- Docker Compose lokal (`compose.yaml`) dengan service `db`, `api`, `frontend`.
+- Internal Docker networking (`pos_network`) dan service discovery (`db`, `api`).
+- Vite dev proxy lokal `/api`, `/sanctum`, `/up` -> `http://api:8000`.
+- Persistent named volumes: `db_data`, `backend_vendor`, `frontend_node_modules`.
+- Healthchecks: DB `pg_isready`, API `GET /up`, Frontend `GET /`.
+
+**Still planned / not yet implemented:**
+- Laravel Sanctum SPA cookie authentication (install/config/endpoints).
+- Role-based authorization middleware/policies (Owner/Kasir).
+- POS business modules/API contracts (products, stock, transactions, cancellation, receipts, reports).
+- Production Caddy reverse proxy, HTTPS/TLS, and production static serving.
+- VPS deployment pipeline and production hardening.
+- Person 2-owned main migrations/seeders execution/integration.
 
 ## 2. Alur Permintaan yang Direncanakan
 
@@ -61,29 +81,23 @@ PostgreSQL
 
 ## 3. Arsitektur Pengembangan Lokal
 
-Pengembangan lokal direncanakan menggunakan Docker Compose dengan layanan berikut:
+Lingkungan development lokal Phase 2 diimplementasikan dengan Docker Compose (`compose.yaml`).
 
-| Layanan | Peran yang direncanakan |
-|---|---|
-| PostgreSQL | Database relasional utama |
-| Laravel/PHP-FPM | Menjalankan REST API Laravel |
-| React/Vite | Development server frontend |
-| Caddy atau proxy pengembangan yang disetujui | Routing lokal dan paritas dengan produksi |
+| Komponen | Implementasi Lokal | Port / Akses | Catatan |
+|---|---|---|---|
+| PostgreSQL 18 | `postgres:18-alpine` (`pos_db`) | Internal `5432`, **tidak dipublish ke host** | Data persisten di volume `db_data` |
+| Laravel API | PHP 8.5 CLI container (`pos_api`) menjalankan `php artisan serve --host=0.0.0.0 --port=8000` | Host `${APP_PORT:-8000}` -> container `8000` | Healthcheck `GET /up`; `/api/health` sementara dev-only |
+| React Frontend | Node 24 container (`pos_frontend`) menjalankan Vite dev server | Host `${FRONTEND_PORT:-5173}` -> container `5173` | Proxy `/api`, `/sanctum`, `/up` ke `http://api:8000` |
+| Docker network | `pos_network` (bridge) | Internal DNS: `db`, `api`, `frontend` | DB hanya diakses dari network internal |
+| Caddy | Belum diimplementasikan | - | Direncanakan untuk produksi |
 
 ### Catatan pengembangan lokal
 
-- Konfigurasi container **belum dibuat** pada Tahap 1.
-- Dockerfile, `docker-compose.yml`, dan konfigurasi Caddy belum tersedia.
-- Port host, nama service, dan strategi volume akan ditentukan pada tahap Docker.
-- Source code Laravel dan React direncanakan menggunakan bind mount saat pengembangan.
-- Database pengembangan direncanakan menggunakan volume persisten agar data tidak hilang saat container dijalankan ulang.
-- File environment lokal tidak boleh dikomit ke Git.
-
-### Ketergantungan lingkungan
-
-- Host PHP saat ini belum memiliki ekstensi `pdo_pgsql`.
-- Docker daemon belum berjalan pada saat audit Tahap 0.
-- Perbaikan lingkungan tersebut akan ditangani pada tahap implementasi Docker atau konfigurasi PHP.
+- Root `.env` (gitignored) menyediakan variabel Compose seperti `APP_PORT`, `FRONTEND_PORT`, `POSTGRES_*`.
+- `backend/.env` (gitignored) dibuat dari `backend/.env.example` oleh entrypoint jika belum ada; untuk Docker dev gunakan driver pgsql/file/sync sesuai compose.
+- Windows dapat memerlukan `APP_PORT=18080` jika port 8000 termasuk excluded port range (workaround lokal terverifikasi).
+- Tidak ada migrasi/seeder yang dijalankan otomatis saat startup.
+- Konfigurasi Caddy produksi, HTTPS, dan deployment VPS belum diimplementasikan.
 
 ## 4. Arsitektur Produksi
 
