@@ -1,5 +1,6 @@
-
 import { useEffect, useState } from 'react'
+import CategoryManager from './components/CategoryManager'
+import ProductManager from './components/ProductManager'
 import api from './lib/api'
 
 export default function App() {
@@ -9,6 +10,8 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+  const [activeTab, setActiveTab] = useState('products')
+  const [categoriesRefreshKey, setCategoriesRefreshKey] = useState(0)
 
   useEffect(() => {
     let mounted = true
@@ -57,7 +60,7 @@ export default function App() {
       if (err.response?.status === 422) {
         setError(
           err.response.data.errors?.email?.[0] ??
-          'Email atau password tidak valid.',
+            'Email atau password tidak valid.',
         )
       } else if (err.response?.status === 419) {
         setError('Sesi keamanan kedaluwarsa. Silakan coba kembali.')
@@ -91,37 +94,90 @@ export default function App() {
   }
 
   if (user) {
-    return (
-      <main className="min-h-screen bg-slate-950 p-6 text-slate-100">
-        <section className="mx-auto mt-20 max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-8">
-          <p className="text-sm text-emerald-400">Authentication successful</p>
-          <h1 className="mt-3 text-2xl font-semibold">
-            Welcome, {user.name}
-          </h1>
+    const isOwner = user.role === 'owner'
 
-          <div className="mt-6 space-y-3 text-sm text-slate-300">
-            <p>Email: {user.email}</p>
-            <p>Role: {user.role}</p>
-            <p>
-              Account status:{' '}
-              {user.is_active ? 'Active' : 'Inactive'}
-            </p>
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100">
+        <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur-xs">
+          <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-medium text-blue-400">
+                Point of Sale Management System
+              </p>
+              <h1 className="text-lg font-semibold text-slate-100">
+                Manajemen Katalog & Inventaris
+              </h1>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="text-right text-xs">
+                <p className="font-medium text-slate-200">{user.name}</p>
+                <p className="text-slate-400">
+                  Role:{' '}
+                  <span className="font-semibold uppercase text-emerald-400">
+                    {user.role}
+                  </span>
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-red-500"
+              >
+                Logout
+              </button>
+            </div>
           </div>
 
+          <nav className="mx-auto flex max-w-6xl gap-2 px-6 pb-3">
+            <button
+              type="button"
+              onClick={() => setActiveTab('products')}
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                activeTab === 'products'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              Produk
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('categories')}
+              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                activeTab === 'categories'
+                  ? 'bg-blue-600 text-white'
+                  : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              Kategori
+            </button>
+          </nav>
+        </header>
+
+        <main className="mx-auto max-w-6xl px-6 py-8">
           {error && (
-            <p role="alert" className="mt-4 text-sm text-red-400">
+            <p role="alert" className="mb-4 text-sm text-red-400">
               {error}
             </p>
           )}
 
-          <button
-            onClick={handleLogout}
-            className="mt-8 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-medium hover:bg-red-500"
-          >
-            Logout
-          </button>
-        </section>
-      </main>
+          {activeTab === 'products' ? (
+            <ProductManager
+              isOwner={isOwner}
+              categoriesRefreshKey={categoriesRefreshKey}
+            />
+          ) : (
+            <CategoryManager
+              isOwner={isOwner}
+              onCategoriesChanged={() =>
+                setCategoriesRefreshKey((prev) => prev + 1)
+              }
+            />
+          )}
+        </main>
+      </div>
     )
   }
 
