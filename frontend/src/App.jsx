@@ -1,6 +1,7 @@
-
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import api from './lib/api'
+import CashierPosPage from './pages/CashierPosPage'
+import TransactionHistoryPage from './pages/TransactionHistoryPage'
 
 export default function App() {
   const [user, setUser] = useState(null)
@@ -9,6 +10,28 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
+
+  // State navigasi & data API untuk modul Person 4 (Transaksi & Riwayat)
+  const [activeTab, setActiveTab] = useState('pos')
+  const [products, setProducts] = useState([])
+  const [transactions, setTransactions] = useState([])
+  const [loadingPosData, setLoadingPosData] = useState(false)
+
+  const fetchPosData = useCallback(async () => {
+    setLoadingPosData(true)
+    try {
+      const [productsRes, transactionsRes] = await Promise.all([
+        api.get('/api/pos/products'),
+        api.get('/api/transactions'),
+      ])
+      setProducts(productsRes.data.products ?? [])
+      setTransactions(transactionsRes.data.transactions ?? [])
+    } catch {
+      setError('Gagal memuat data produk atau riwayat transaksi dari server.')
+    } finally {
+      setLoadingPosData(false)
+    }
+  }, [])
 
   useEffect(() => {
     let mounted = true
@@ -37,6 +60,15 @@ export default function App() {
       mounted = false
     }
   }, [])
+
+  useEffect(() => {
+    if (user) {
+      fetchPosData()
+    } else {
+      setProducts([])
+      setTransactions([])
+    }
+  }, [user, fetchPosData])
 
   async function handleLogin(event) {
     event.preventDefault()
@@ -82,9 +114,23 @@ export default function App() {
     }
   }
 
+  async function handleCheckoutSuccess({ items, amount_received }) {
+    const response = await api.post('/api/transactions', {
+      items,
+      amount_received,
+    })
+
+    const createdTransaction = response.data.transaction
+
+    // Muat ulang katalog produk & riwayat transaksi dari PostgreSQL agar stok dan data selalu sinkron
+    await fetchPosData()
+
+    return createdTransaction
+  }
+
   if (loading) {
     return (
-      <main className="min-h-screen grid place-items-center bg-slate-950 text-slate-300">
+      <main className="grid min-h-screen place-items-center bg-slate-950 text-slate-300">
         Memeriksa sesi...
       </main>
     )
@@ -92,36 +138,82 @@ export default function App() {
 
   if (user) {
     return (
-      <main className="min-h-screen bg-slate-950 p-6 text-slate-100">
-        <section className="mx-auto mt-20 max-w-xl rounded-2xl border border-slate-800 bg-slate-900 p-8">
-          <p className="text-sm text-emerald-400">Authentication successful</p>
-          <h1 className="mt-3 text-2xl font-semibold">
-            Welcome, {user.name}
-          </h1>
+      <div className="min-h-screen bg-slate-950 text-slate-100">
+        {/* Top Navbar */}
+        <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur">
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 font-bold text-white">
+                POS
+              </div>
+              <div>
+                <h1 className="text-base font-semibold leading-tight text-slate-100">
+                  Point of Sale System
+                </h1>
+                <p className="text-xs text-slate-400">
+                  {user.name} •{' '}
+                  <span className="uppercase text-blue-400">{user.role}</span>
+                </p>
+              </div>
+            </div>
 
-          <div className="mt-6 space-y-3 text-sm text-slate-300">
-            <p>Email: {user.email}</p>
-            <p>Role: {user.role}</p>
-            <p>
-              Account status:{' '}
-              {user.is_active ? 'Active' : 'Inactive'}
-            </p>
+            {/* Navigasi Modul Transaksi (Person 4) */}
+            <nav className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('pos')}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  activeTab === 'pos'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                Kasir / Transaksi
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('history')}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  activeTab === 'history'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                Riwayat Transaksi
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="ml-2 rounded-lg border border-red-500/40 bg-red-600/20 px-4 py-2 text-sm font-medium text-red-300 hover:bg-red-600 hover:text-white"
+              >
+                Logout
+              </button>
+            </nav>
           </div>
+        </header>
 
+        {/* Konten Utama */}
+        <main className="mx-auto max-w-7xl px-4 py-6">
           {error && (
-            <p role="alert" className="mt-4 text-sm text-red-400">
+            <p role="alert" className="mb-4 text-sm text-red-400">
               {error}
             </p>
           )}
 
-          <button
-            onClick={handleLogout}
-            className="mt-8 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-medium hover:bg-red-500"
-          >
-            Logout
-          </button>
-        </section>
-      </main>
+          {activeTab === 'pos' ? (
+            <CashierPosPage
+              products={products}
+              loadingProducts={loadingPosData}
+              onCheckoutSuccess={handleCheckoutSuccess}
+            />
+          ) : (
+            <TransactionHistoryPage
+              transactions={transactions}
+              currentUser={user}
+            />
+          )}
+        </main>
+      </div>
     )
   }
 
