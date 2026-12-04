@@ -17,36 +17,16 @@ class DemoPosSeeder extends Seeder
 {
     public function run(): void
     {
+        if (! app()->environment(['local', 'testing'])) {
+            $this->command?->warn('DemoPosSeeder hanya dapat dijalankan pada environment local atau testing.');
+
+            return;
+        }
+
         DB::transaction(function () {
-            $cashier1 = User::firstOrCreate(
-                ['email' => 'kasir1@pos.local'],
-                [
-                    'name' => 'Kasir Andi',
-                    'password' => Hash::make('KasirDemo1234!'),
-                    'role' => 'cashier',
-                    'is_active' => true,
-                ]
-            );
-
-            $cashier2 = User::firstOrCreate(
-                ['email' => 'kasir2@pos.local'],
-                [
-                    'name' => 'Kasir Sari',
-                    'password' => Hash::make('KasirDemo1234!'),
-                    'role' => 'cashier',
-                    'is_active' => true,
-                ]
-            );
-
-            User::firstOrCreate(
-                ['email' => 'kasir.nonaktif@pos.local'],
-                [
-                    'name' => 'Kasir Nonaktif',
-                    'password' => Hash::make('KasirDemo1234!'),
-                    'role' => 'cashier',
-                    'is_active' => false,
-                ]
-            );
+            $cashier1 = $this->upsertDemoCashier('kasir1@pos.local', 'Kasir Andi', true);
+            $cashier2 = $this->upsertDemoCashier('kasir2@pos.local', 'Kasir Sari', true);
+            $this->upsertDemoCashier('kasir.nonaktif@pos.local', 'Kasir Nonaktif', false);
 
             $owner = User::where('role', 'owner')->first();
             $actor = $owner ?? $cashier1;
@@ -406,5 +386,22 @@ class DemoPosSeeder extends Seeder
                 }
             }
         });
+    }
+
+    private function upsertDemoCashier(string $email, string $name, bool $isActive): User
+    {
+        $user = User::firstOrNew(['email' => $email]);
+        $user->name = $name;
+
+        if (! $user->exists) {
+            $user->password = Hash::make('KasirDemo1234!');
+        }
+
+        // Tetapkan role & is_active secara eksplisit untuk mematuhi proteksi mass-assignment User
+        $user->role = 'cashier';
+        $user->is_active = $isActive;
+        $user->save();
+
+        return $user;
     }
 }
