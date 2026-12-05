@@ -10,19 +10,18 @@ class TransactionItem extends Model
     protected $fillable = [
         'transaction_id',
         'product_id',
-        'product_name_snapshot',
-        'cost_price_at_sale',
-        'selling_price_at_sale',
         'quantity',
+        'cost_price',
+        'selling_price',
         'subtotal',
     ];
 
     protected function casts(): array
     {
         return [
-            'cost_price_at_sale' => 'decimal:2',
-            'selling_price_at_sale' => 'decimal:2',
             'quantity' => 'integer',
+            'cost_price' => 'decimal:2',
+            'selling_price' => 'decimal:2',
             'subtotal' => 'decimal:2',
         ];
     }
