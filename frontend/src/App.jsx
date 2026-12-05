@@ -14,9 +14,11 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('pos')
   const [products, setProducts] = useState([])
   const [transactions, setTransactions] = useState([])
+  const [cashiers, setCashiers] = useState([])
   const [transactionFilters, setTransactionFilters] = useState({
     search: '',
     date: '',
+    cashier_id: '',
   })
   const [transactionMeta, setTransactionMeta] = useState({
     current_page: 1,
@@ -27,7 +29,7 @@ export default function App() {
   const [loadingPosData, setLoadingPosData] = useState(false)
 
   const fetchTransactions = useCallback(
-    async ({ page = 1, search = '', date = '' } = {}) => {
+    async ({ page = 1, search = '', date = '', cashier_id = '' } = {}) => {
       const params = { page, per_page: 10 }
       if (search.trim() !== '') {
         params.search = search.trim()
@@ -35,9 +37,13 @@ export default function App() {
       if (date !== '') {
         params.date = date
       }
+      if (cashier_id !== '') {
+        params.cashier_id = cashier_id
+      }
 
       const transactionsRes = await api.get('/api/transactions', { params })
       setTransactions(transactionsRes.data.transactions ?? [])
+      setCashiers(transactionsRes.data.cashiers ?? [])
       if (transactionsRes.data.meta) {
         setTransactionMeta(transactionsRes.data.meta)
       }
@@ -54,6 +60,7 @@ export default function App() {
           page: 1,
           search: transactionFilters.search,
           date: transactionFilters.date,
+          cashier_id: transactionFilters.cashier_id,
         }),
       ])
       setProducts(productsRes.data.products ?? [])
@@ -62,7 +69,12 @@ export default function App() {
     } finally {
       setLoadingPosData(false)
     }
-  }, [fetchTransactions, transactionFilters.search, transactionFilters.date])
+  }, [
+    fetchTransactions,
+    transactionFilters.search,
+    transactionFilters.date,
+    transactionFilters.cashier_id,
+  ])
 
   useEffect(() => {
     let mounted = true
@@ -97,6 +109,7 @@ export default function App() {
     } else {
       setProducts([])
       setTransactions([])
+      setCashiers([])
     }
   }, [user, fetchPosData])
 
@@ -157,12 +170,12 @@ export default function App() {
   }
 
   const handleFilterChange = useCallback(
-    async ({ search, date }) => {
+    async ({ search, date, cashier_id = '' }) => {
       setError('')
-      setTransactionFilters({ search, date })
+      setTransactionFilters({ search, date, cashier_id })
       setLoadingPosData(true)
       try {
-        await fetchTransactions({ page: 1, search, date })
+        await fetchTransactions({ page: 1, search, date, cashier_id })
       } catch {
         setError('Gagal menerapkan filter riwayat transaksi.')
       } finally {
@@ -180,6 +193,7 @@ export default function App() {
         page: newPage,
         search: transactionFilters.search,
         date: transactionFilters.date,
+        cashier_id: transactionFilters.cashier_id,
       })
     } catch {
       setError('Gagal memuat halaman riwayat transaksi.')
@@ -266,6 +280,7 @@ export default function App() {
           ) : (
             <TransactionHistoryPage
               transactions={transactions}
+              cashiers={cashiers}
               filters={transactionFilters}
               meta={transactionMeta}
               loading={loadingPosData}

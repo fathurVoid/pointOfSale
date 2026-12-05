@@ -10,7 +10,8 @@ function formatRupiah(amount) {
 
 export default function TransactionHistoryPage({
   transactions,
-  filters = { search: '', date: '' },
+  cashiers = [],
+  filters = { search: '', date: '', cashier_id: '' },
   meta = { current_page: 1, last_page: 1, total: transactions.length },
   loading = false,
   onFilterChange,
@@ -19,6 +20,9 @@ export default function TransactionHistoryPage({
 }) {
   const [searchNumber, setSearchNumber] = useState(filters.search ?? '')
   const [dateFilter, setDateFilter] = useState(filters.date ?? '')
+  const [cashierFilter, setCashierFilter] = useState(
+    filters.cashier_id ? String(filters.cashier_id) : '',
+  )
   const [selectedTransaction, setSelectedTransaction] = useState(null)
   const isInitialMount = useRef(true)
 
@@ -38,16 +42,21 @@ export default function TransactionHistoryPage({
       onFilterChange({
         search: searchNumber,
         date: dateFilter,
+        cashier_id: isOwner ? cashierFilter : '',
       })
     }, 300)
 
     return () => clearTimeout(timer)
-  }, [searchNumber, dateFilter, onFilterChange])
+  }, [searchNumber, dateFilter, cashierFilter, isOwner, onFilterChange])
 
   function handleResetFilters() {
     setSearchNumber('')
     setDateFilter('')
+    setCashierFilter('')
   }
+
+  const hasActiveFilters =
+    searchNumber !== '' || dateFilter !== '' || (isOwner && cashierFilter !== '')
 
   return (
     <div className="space-y-4">
@@ -69,7 +78,11 @@ export default function TransactionHistoryPage({
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div
+          className={`mt-4 grid grid-cols-1 gap-3 ${
+            isOwner ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+          }`}
+        >
           <input
             type="text"
             value={searchNumber}
@@ -85,7 +98,23 @@ export default function TransactionHistoryPage({
             className="rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
           />
 
-          {(searchNumber !== '' || dateFilter !== '') && (
+          {isOwner && (
+            <select
+              aria-label="Filter berdasarkan kasir"
+              value={cashierFilter}
+              onChange={(e) => setCashierFilter(e.target.value)}
+              className="rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
+            >
+              <option value="">Semua Kasir</option>
+              {cashiers.map((cashier) => (
+                <option key={cashier.id} value={String(cashier.id)}>
+                  {cashier.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {hasActiveFilters && (
             <button
               type="button"
               onClick={handleResetFilters}

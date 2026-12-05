@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\StockMovement;
+use App\Models\User;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
 use Illuminate\Http\JsonResponse;
@@ -78,8 +79,21 @@ class TransactionController extends Controller
             ->map(fn (Transaction $tx) => $this->formatTransaction($tx))
             ->values();
 
+        $cashiers = $user->role === 'owner'
+            ? User::query()
+                ->select('id', 'name')
+                ->orderBy('name')
+                ->get()
+                ->map(fn (User $cashier) => [
+                    'id' => $cashier->id,
+                    'name' => $cashier->name,
+                ])
+                ->values()
+            : [];
+
         return response()->json([
             'transactions' => $transactions,
+            'cashiers' => $cashiers,
             'meta' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page' => $paginator->lastPage(),
