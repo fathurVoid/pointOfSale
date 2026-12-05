@@ -14,6 +14,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('pos')
   const [products, setProducts] = useState([])
   const [transactions, setTransactions] = useState([])
+  const [transactionFilters, setTransactionFilters] = useState({
+    search: '',
+    date: '',
+  })
   const [transactionMeta, setTransactionMeta] = useState({
     current_page: 1,
     last_page: 1,
@@ -22,22 +26,35 @@ export default function App() {
   })
   const [loadingPosData, setLoadingPosData] = useState(false)
 
-  const fetchTransactions = useCallback(async (page = 1) => {
-    const transactionsRes = await api.get('/api/transactions', {
-      params: { page, per_page: 10 },
-    })
-    setTransactions(transactionsRes.data.transactions ?? [])
-    if (transactionsRes.data.meta) {
-      setTransactionMeta(transactionsRes.data.meta)
-    }
-  }, [])
+  const fetchTransactions = useCallback(
+    async ({ page = 1, search = '', date = '' } = {}) => {
+      const params = { page, per_page: 10 }
+      if (search.trim() !== '') {
+        params.search = search.trim()
+      }
+      if (date !== '') {
+        params.date = date
+      }
+
+      const transactionsRes = await api.get('/api/transactions', { params })
+      setTransactions(transactionsRes.data.transactions ?? [])
+      if (transactionsRes.data.meta) {
+        setTransactionMeta(transactionsRes.data.meta)
+      }
+    },
+    [],
+  )
 
   const fetchPosData = useCallback(async () => {
     setLoadingPosData(true)
     try {
       const [productsRes] = await Promise.all([
         api.get('/api/pos/products'),
-        fetchTransactions(1),
+        fetchTransactions({
+          page: 1,
+          search: transactionFilters.search,
+          date: transactionFilters.date,
+        }),
       ])
       setProducts(productsRes.data.products ?? [])
     } catch {
@@ -45,7 +62,7 @@ export default function App() {
     } finally {
       setLoadingPosData(false)
     }
-  }, [fetchTransactions])
+  }, [fetchTransactions, transactionFilters.search, transactionFilters.date])
 
   useEffect(() => {
     let mounted = true
@@ -139,11 +156,31 @@ export default function App() {
     return createdTransaction
   }
 
+  const handleFilterChange = useCallback(
+    async ({ search, date }) => {
+      setError('')
+      setTransactionFilters({ search, date })
+      setLoadingPosData(true)
+      try {
+        await fetchTransactions({ page: 1, search, date })
+      } catch {
+        setError('Gagal menerapkan filter riwayat transaksi.')
+      } finally {
+        setLoadingPosData(false)
+      }
+    },
+    [fetchTransactions],
+  )
+
   async function handlePageChange(newPage) {
     setError('')
     setLoadingPosData(true)
     try {
-      await fetchTransactions(newPage)
+      await fetchTransactions({
+        page: newPage,
+        search: transactionFilters.search,
+        date: transactionFilters.date,
+      })
     } catch {
       setError('Gagal memuat halaman riwayat transaksi.')
     } finally {
@@ -229,8 +266,10 @@ export default function App() {
           ) : (
             <TransactionHistoryPage
               transactions={transactions}
+              filters={transactionFilters}
               meta={transactionMeta}
               loading={loadingPosData}
+              onFilterChange={handleFilterChange}
               onPageChange={handlePageChange}
               currentUser={user}
             />

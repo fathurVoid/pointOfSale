@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 function formatRupiah(amount) {
   return new Intl.NumberFormat('id-ID', {
@@ -10,46 +10,44 @@ function formatRupiah(amount) {
 
 export default function TransactionHistoryPage({
   transactions,
+  filters = { search: '', date: '' },
   meta = { current_page: 1, last_page: 1, total: transactions.length },
   loading = false,
+  onFilterChange,
   onPageChange,
   currentUser,
 }) {
-  const [searchNumber, setSearchNumber] = useState('')
-  const [dateFilter, setDateFilter] = useState('')
-  const [cashierFilter, setCashierFilter] = useState('Semua')
+  const [searchNumber, setSearchNumber] = useState(filters.search ?? '')
+  const [dateFilter, setDateFilter] = useState(filters.date ?? '')
   const [selectedTransaction, setSelectedTransaction] = useState(null)
+  const isInitialMount = useRef(true)
 
   const isOwner = currentUser?.role === 'owner'
 
-  const cashierOptions = useMemo(() => {
-    const names = new Set(transactions.map((t) => t.cashier_name))
-    return ['Semua', ...Array.from(names)]
-  }, [transactions])
+  useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false
+      return
+    }
 
-  const filteredTransactions = useMemo(() => {
-    return transactions.filter((tx) => {
-      if (!isOwner && tx.user_id !== currentUser?.id) {
-        return false
-      }
+    if (!onFilterChange) {
+      return
+    }
 
-      const matchesSearch =
-        searchNumber.trim() === '' ||
-        tx.transaction_number
-          .toLowerCase()
-          .includes(searchNumber.trim().toLowerCase())
+    const timer = setTimeout(() => {
+      onFilterChange({
+        search: searchNumber,
+        date: dateFilter,
+      })
+    }, 300)
 
-      const matchesDate =
-        dateFilter === '' || tx.transaction_date?.startsWith(dateFilter)
+    return () => clearTimeout(timer)
+  }, [searchNumber, dateFilter, onFilterChange])
 
-      const matchesCashier =
-        !isOwner ||
-        cashierFilter === 'Semua' ||
-        tx.cashier_name === cashierFilter
-
-      return matchesSearch && matchesDate && matchesCashier
-    })
-  }, [transactions, searchNumber, dateFilter, cashierFilter, isOwner, currentUser])
+  function handleResetFilters() {
+    setSearchNumber('')
+    setDateFilter('')
+  }
 
   return (
     <div className="space-y-4">
@@ -67,7 +65,7 @@ export default function TransactionHistoryPage({
           </div>
 
           <span className="self-start rounded-full border border-slate-700 bg-slate-950 px-3 py-1 text-xs text-slate-300 sm:self-auto">
-            Total: {meta.total ?? filteredTransactions.length} transaksi
+            Total: {meta.total ?? transactions.length} transaksi
           </span>
         </div>
 
@@ -87,18 +85,14 @@ export default function TransactionHistoryPage({
             className="rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
           />
 
-          {isOwner && (
-            <select
-              value={cashierFilter}
-              onChange={(e) => setCashierFilter(e.target.value)}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
+          {(searchNumber !== '' || dateFilter !== '') && (
+            <button
+              type="button"
+              onClick={handleResetFilters}
+              className="rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
             >
-              {cashierOptions.map((name) => (
-                <option key={name} value={name}>
-                  {name === 'Semua' ? 'Semua Kasir' : name}
-                </option>
-              ))}
-            </select>
+              Reset Filter
+            </button>
           )}
         </div>
 
@@ -124,7 +118,7 @@ export default function TransactionHistoryPage({
                     Memuat riwayat transaksi...
                   </td>
                 </tr>
-              ) : filteredTransactions.length === 0 ? (
+              ) : transactions.length === 0 ? (
                 <tr>
                   <td
                     colSpan={6}
@@ -134,7 +128,7 @@ export default function TransactionHistoryPage({
                   </td>
                 </tr>
               ) : (
-                filteredTransactions.map((tx) => (
+                transactions.map((tx) => (
                   <tr key={tx.id} className="hover:bg-slate-800/40">
                     <td className="px-4 py-3 font-mono text-xs font-medium text-blue-400">
                       {tx.transaction_number}

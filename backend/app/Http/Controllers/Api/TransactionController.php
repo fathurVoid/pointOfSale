@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class TransactionController extends Controller
 {
@@ -58,6 +59,8 @@ class TransactionController extends Controller
 
         if ($user->role !== 'owner') {
             $query->where('user_id', $user->id);
+        } elseif ($request->filled('cashier_id')) {
+            $query->where('user_id', (int) $request->input('cashier_id'));
         }
 
         if ($request->filled('search')) {
@@ -109,13 +112,14 @@ class TransactionController extends Controller
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
-            'amount_received' => ['required', 'numeric', 'min:0'],
+            'amount_received' => ['required', 'numeric', 'min:0', 'regex:/^\d+(\.\d{1,2})?$/'],
         ], [
             'items.required' => 'Keranjang belanja tidak boleh kosong.',
             'items.min' => 'Minimal harus ada 1 item dalam transaksi.',
             'items.*.product_id.exists' => 'Produk tidak ditemukan di sistem.',
             'items.*.quantity.min' => 'Jumlah item minimal 1.',
             'amount_received.required' => 'Nominal uang diterima wajib diisi.',
+            'amount_received.regex' => 'Nominal uang maksimal memiliki 2 angka di belakang koma.',
         ]);
 
         // Gabungkan item dengan product_id yang sama agar pengecekan stok & lock akurat
@@ -130,7 +134,7 @@ class TransactionController extends Controller
         ksort($aggregatedQuantities);
 
         $user = $request->user();
-        $amountReceivedMinor = $this->toMinorUnits($validated['amount_received']);
+        $amountReceivedMinor = $this->toMinorUnits((string) $request->input('amount_received'));
 
         $transaction = DB::transaction(function () use ($aggregatedQuantities, $amountReceivedMinor, $user) {
             $productIds = array_keys($aggregatedQuantities);
@@ -162,8 +166,8 @@ class TransactionController extends Controller
                     ]);
                 }
 
-                $sellingPriceMinor = $this->toMinorUnits($product->selling_price);
-                $costPriceMinor = $this->toMinorUnits($product->cost_price);
+                $sellingPriceMinor = $this->toMinorUnits((string) $product->getRawOriginal('selling_price'));
+                $costPriceMinor = $this->toMinorUnits((string) $product->getRawOriginal('cost_price'));
                 $subtotalMinor = $sellingPriceMinor * $quantity;
                 $totalAmountMinor += $subtotalMinor;
 
@@ -242,11 +246,18 @@ class TransactionController extends Controller
 
     private function generateConcurrencySafeTransactionNumber(Carbon $date): string
     {
-        $prefix = 'TRX-' . $date->format('Ymd') . '-';
+        $dateKey = (int) $date->format('Ymd');
+        $prefix = 'TRX-' . $dateKey . '-';
+
+        // PostgreSQL advisory transaction lock per hari:
+        // Menjamin serialisasi penuh bahkan ketika belum ada baris transaksi pada tanggal tersebut,
+        // dan otomatis dilepas saat DB::transaction() selesai (commit/rollback).
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement('SELECT pg_advisory_xact_lock(?)', [$dateKey]);
+        }
 
         $lastTransaction = Transaction::where('transaction_number', 'like', $prefix . '%')
             ->orderByDesc('transaction_number')
-            ->lockForUpdate()
             ->first();
 
         $nextSequence = 1;
@@ -258,14 +269,34 @@ class TransactionController extends Controller
         return $prefix . str_pad((string) $nextSequence, 4, '0', STR_PAD_LEFT);
     }
 
-    private function toMinorUnits(int|float|string $amount): int
+    private function toMinorUnits(string $decimalString): int
     {
-        return (int) round(((float) $amount) * 100);
+        $normalized = trim($decimalString);
+
+        if (!preg_match('/^\d+(?:\.(\d+))?$/', $normalized, $matches)) {
+            throw new InvalidArgumentException("Format nominal desimal tidak valid: {$decimalString}");
+        }
+
+        $parts = explode('.', $normalized, 2);
+        $wholePart = ltrim($parts[0], '0');
+        $wholeUnits = $wholePart === '' ? 0 : (int) $wholePart;
+
+        $fractionRaw = $parts[1] ?? '';
+        if (strlen($fractionRaw) > 2) {
+            throw new InvalidArgumentException("Nominal desimal melebihi 2 angka di belakang titik: {$decimalString}");
+        }
+
+        $fractionUnits = (int) str_pad($fractionRaw, 2, '0', STR_PAD_RIGHT);
+
+        return ($wholeUnits * 100) + $fractionUnits;
     }
 
     private function fromMinorUnits(int $minorUnits): string
     {
-        return number_format($minorUnits / 100, 2, '.', '');
+        $whole = intdiv($minorUnits, 100);
+        $cents = str_pad((string) ($minorUnits % 100), 2, '0', STR_PAD_LEFT);
+
+        return "{$whole}.{$cents}";
     }
 
     private function formatTransaction(Transaction $transaction): array
