@@ -11,27 +11,41 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
-  // State navigasi & data API untuk modul Person 4 (Transaksi & Riwayat)
   const [activeTab, setActiveTab] = useState('pos')
   const [products, setProducts] = useState([])
   const [transactions, setTransactions] = useState([])
+  const [transactionMeta, setTransactionMeta] = useState({
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+  })
   const [loadingPosData, setLoadingPosData] = useState(false)
+
+  const fetchTransactions = useCallback(async (page = 1) => {
+    const transactionsRes = await api.get('/api/transactions', {
+      params: { page, per_page: 10 },
+    })
+    setTransactions(transactionsRes.data.transactions ?? [])
+    if (transactionsRes.data.meta) {
+      setTransactionMeta(transactionsRes.data.meta)
+    }
+  }, [])
 
   const fetchPosData = useCallback(async () => {
     setLoadingPosData(true)
     try {
-      const [productsRes, transactionsRes] = await Promise.all([
+      const [productsRes] = await Promise.all([
         api.get('/api/pos/products'),
-        api.get('/api/transactions'),
+        fetchTransactions(1),
       ])
       setProducts(productsRes.data.products ?? [])
-      setTransactions(transactionsRes.data.transactions ?? [])
     } catch {
       setError('Gagal memuat data produk atau riwayat transaksi dari server.')
     } finally {
       setLoadingPosData(false)
     }
-  }, [])
+  }, [fetchTransactions])
 
   useEffect(() => {
     let mounted = true
@@ -39,7 +53,6 @@ export default function App() {
     async function checkSession() {
       try {
         const response = await api.get('/api/auth/me')
-
         if (mounted) {
           setUser(response.data.user)
         }
@@ -89,7 +102,7 @@ export default function App() {
       if (err.response?.status === 422) {
         setError(
           err.response.data.errors?.email?.[0] ??
-          'Email atau password tidak valid.',
+            'Email atau password tidak valid.',
         )
       } else if (err.response?.status === 419) {
         setError('Sesi keamanan kedaluwarsa. Silakan coba kembali.')
@@ -121,11 +134,21 @@ export default function App() {
     })
 
     const createdTransaction = response.data.transaction
-
-    // Muat ulang katalog produk & riwayat transaksi dari PostgreSQL agar stok dan data selalu sinkron
     await fetchPosData()
 
     return createdTransaction
+  }
+
+  async function handlePageChange(newPage) {
+    setError('')
+    setLoadingPosData(true)
+    try {
+      await fetchTransactions(newPage)
+    } catch {
+      setError('Gagal memuat halaman riwayat transaksi.')
+    } finally {
+      setLoadingPosData(false)
+    }
   }
 
   if (loading) {
@@ -139,7 +162,6 @@ export default function App() {
   if (user) {
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100">
-        {/* Top Navbar */}
         <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur">
           <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
@@ -157,7 +179,6 @@ export default function App() {
               </div>
             </div>
 
-            {/* Navigasi Modul Transaksi (Person 4) */}
             <nav className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -192,7 +213,6 @@ export default function App() {
           </div>
         </header>
 
-        {/* Konten Utama */}
         <main className="mx-auto max-w-7xl px-4 py-6">
           {error && (
             <p role="alert" className="mb-4 text-sm text-red-400">
@@ -209,6 +229,9 @@ export default function App() {
           ) : (
             <TransactionHistoryPage
               transactions={transactions}
+              meta={transactionMeta}
+              loading={loadingPosData}
+              onPageChange={handlePageChange}
               currentUser={user}
             />
           )}

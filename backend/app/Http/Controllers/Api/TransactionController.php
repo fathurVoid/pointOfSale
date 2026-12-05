@@ -9,214 +9,229 @@ use App\Models\Transaction;
 use App\Models\TransactionItem;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class TransactionController extends Controller
 {
-    /**
-     * Katalog produk aktif untuk halaman kasir (POS).
-     */
     public function availableProducts(Request $request): JsonResponse
     {
-        $search = trim((string) $request->query('search', ''));
-
-        $products = Product::with('category:id,name')
+        $query = Product::with('category')
             ->where('is_active', true)
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($sub) use ($search) {
-                    $sub->where('name', 'ilike', "%{$search}%")
-                        ->orWhere('sku', 'ilike', "%{$search}%");
-                });
-            })
-            ->orderBy('name')
-            ->get()
-            ->map(function (Product $product) {
-                return [
-                    'id' => $product->id,
-                    'category_name' => $product->category?->name ?? 'Umum',
-                    'name' => $product->name,
-                    'sku' => $product->sku,
-                    'selling_price' => (float) $product->selling_price,
-                    'stock_quantity' => (int) $product->stock_quantity,
-                    'unit' => $product->unit,
-                    'is_active' => (bool) $product->is_active,
-                ];
+            ->orderBy('name');
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'ilike', "%{$search}%")
+                    ->orWhere('sku', 'ilike', "%{$search}%");
             });
+        }
+
+        $products = $query->get()->map(function (Product $product) {
+            return [
+                'id' => $product->id,
+                'category_name' => $product->category?->name ?? 'Umum',
+                'name' => $product->name,
+                'sku' => $product->sku,
+                'selling_price' => (float) $product->selling_price,
+                'stock_quantity' => $product->stock_quantity,
+                'unit' => $product->unit,
+                'is_active' => $product->is_active,
+            ];
+        });
 
         return response()->json([
             'products' => $products,
         ]);
     }
 
-    /**
-     * Daftar riwayat transaksi (Owner melihat semua, Cashier hanya miliknya sendiri).
-     */
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
+        $perPage = min(max((int) $request->input('per_page', 10), 1), 50);
 
-        $query = Transaction::with(['user:id,name', 'items'])
+        $query = Transaction::with(['user', 'items.product'])
             ->orderByDesc('transaction_date')
             ->orderByDesc('id');
 
-        // Pembatasan role: Cashier hanya boleh melihat transaksinya sendiri
         if ($user->role !== 'owner') {
             $query->where('user_id', $user->id);
         }
 
-        if ($search = trim((string) $request->query('search', ''))) {
+        if ($request->filled('search')) {
+            $search = trim((string) $request->input('search'));
             $query->where('transaction_number', 'ilike', "%{$search}%");
         }
 
-        if ($date = $request->query('date')) {
-            $query->whereDate('transaction_date', $date);
+        if ($request->filled('date')) {
+            $query->whereDate('transaction_date', $request->input('date'));
         }
 
-        $transactions = $query->get()->map(fn (Transaction $tx) => $this->formatTransaction($tx));
+        $paginator = $query->paginate($perPage);
+
+        $transactions = collect($paginator->items())
+            ->map(fn (Transaction $tx) => $this->formatTransaction($tx))
+            ->values();
 
         return response()->json([
             'transactions' => $transactions,
+            'meta' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+            ],
         ]);
     }
 
-    /**
-     * Detail transaksi tunggal beserta item snapshot.
-     */
     public function show(Request $request, Transaction $transaction): JsonResponse
     {
         $user = $request->user();
 
         if ($user->role !== 'owner' && $transaction->user_id !== $user->id) {
             return response()->json([
-                'message' => 'Anda tidak memiliki akses untuk melihat transaksi ini.',
+                'message' => 'Anda tidak memiliki akses ke detail transaksi ini.',
             ], 403);
         }
 
-        $transaction->load(['user:id,name', 'items']);
+        $transaction->load(['user', 'items.product']);
 
         return response()->json([
             'transaction' => $this->formatTransaction($transaction),
         ]);
     }
 
-    /**
-     * Proses checkout & pembayaran tunai (Atomic + Anti-overselling + Price Snapshot).
-     */
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'items' => ['required', 'array', 'min:1'],
-            'items.*.product_id' => ['required', 'integer', 'distinct'],
+            'items.*.product_id' => ['required', 'integer', 'exists:products,id'],
             'items.*.quantity' => ['required', 'integer', 'min:1'],
             'amount_received' => ['required', 'numeric', 'min:0'],
+        ], [
+            'items.required' => 'Keranjang belanja tidak boleh kosong.',
+            'items.min' => 'Minimal harus ada 1 item dalam transaksi.',
+            'items.*.product_id.exists' => 'Produk tidak ditemukan di sistem.',
+            'items.*.quantity.min' => 'Jumlah item minimal 1.',
+            'amount_received.required' => 'Nominal uang diterima wajib diisi.',
         ]);
 
+        // Gabungkan item dengan product_id yang sama agar pengecekan stok & lock akurat
+        $aggregatedQuantities = [];
+        foreach ($validated['items'] as $item) {
+            $pid = (int) $item['product_id'];
+            $qty = (int) $item['quantity'];
+            $aggregatedQuantities[$pid] = ($aggregatedQuantities[$pid] ?? 0) + $qty;
+        }
+
+        // Urutkan product_id secara ascending sebelum lockForUpdate() untuk mencegah deadlock
+        ksort($aggregatedQuantities);
+
         $user = $request->user();
+        $amountReceivedMinor = $this->toMinorUnits($validated['amount_received']);
 
-        $transaction = DB::transaction(function () use ($validated, $user) {
-            $totalAmount = 0;
-            $preparedItems = [];
+        $transaction = DB::transaction(function () use ($aggregatedQuantities, $amountReceivedMinor, $user) {
+            $productIds = array_keys($aggregatedQuantities);
 
-            // Urutkan product_id agar menghindari deadlock jika ada checkout paralel
-            $requestedItems = collect($validated['items'])->sortBy('product_id')->values();
+            $lockedProducts = Product::whereIn('id', $productIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
 
-            foreach ($requestedItems as $item) {
-                // Kunci baris produk di database selama transaksi berlangsung
-                $product = Product::where('id', $item['product_id'])
-                    ->lockForUpdate()
-                    ->first();
+            $totalAmountMinor = 0;
+            $preparedLines = [];
 
-                if (! $product || ! $product->is_active) {
+            foreach ($aggregatedQuantities as $productId => $quantity) {
+                /** @var Product|null $product */
+                $product = $lockedProducts->get($productId);
+
+                if (!$product || !$product->is_active) {
                     throw ValidationException::withMessages([
-                        'items' => ['Salah satu produk tidak ditemukan atau sudah tidak aktif.'],
+                        'items' => ["Produk dengan ID {$productId} tidak aktif atau tidak tersedia."],
                     ]);
                 }
 
-                if ($product->stock_quantity < $item['quantity']) {
+                if ($product->stock_quantity < $quantity) {
                     throw ValidationException::withMessages([
-                        'items' => ["Stok \"{$product->name}\" tidak mencukupi (tersisa {$product->stock_quantity} {$product->unit})."],
+                        'items' => [
+                            "Stok produk \"{$product->name}\" tidak mencukupi (tersisa {$product->stock_quantity} {$product->unit}).",
+                        ],
                     ]);
                 }
 
-                $sellingPrice = (float) $product->selling_price;
-                $costPrice = (float) $product->cost_price;
-                $subtotal = $sellingPrice * $item['quantity'];
-                $totalAmount += $subtotal;
+                $sellingPriceMinor = $this->toMinorUnits($product->selling_price);
+                $costPriceMinor = $this->toMinorUnits($product->cost_price);
+                $subtotalMinor = $sellingPriceMinor * $quantity;
+                $totalAmountMinor += $subtotalMinor;
 
-                $preparedItems[] = [
+                $preparedLines[] = [
                     'product' => $product,
-                    'quantity' => (int) $item['quantity'],
-                    'selling_price' => $sellingPrice,
-                    'cost_price' => $costPrice,
-                    'subtotal' => $subtotal,
+                    'quantity' => $quantity,
+                    'selling_price_minor' => $sellingPriceMinor,
+                    'cost_price_minor' => $costPriceMinor,
+                    'subtotal_minor' => $subtotalMinor,
                 ];
             }
 
-            $amountReceived = (float) $validated['amount_received'];
-
-            if ($amountReceived < $totalAmount) {
+            if ($amountReceivedMinor < $totalAmountMinor) {
                 throw ValidationException::withMessages([
                     'amount_received' => ['Nominal uang yang diterima kurang dari total pembayaran.'],
                 ]);
             }
 
-            $changeAmount = $amountReceived - $totalAmount;
+            $changeAmountMinor = $amountReceivedMinor - $totalAmountMinor;
+            $now = now();
+            $transactionNumber = $this->generateConcurrencySafeTransactionNumber($now);
 
-            // Buat nomor transaksi unik: TRX-YYYYMMDD-XXXX
-            $todayPrefix = 'TRX-' . now()->format('Ymd') . '-';
-            $todayCount = Transaction::where('transaction_number', 'like', $todayPrefix . '%')->count() + 1;
-            $transactionNumber = $todayPrefix . str_pad((string) $todayCount, 4, '0', STR_PAD_LEFT);
-
-            $tx = Transaction::create([
+            $createdTx = Transaction::create([
                 'transaction_number' => $transactionNumber,
                 'user_id' => $user->id,
-                'transaction_date' => now(),
-                'total_amount' => $totalAmount,
-                'amount_received' => $amountReceived,
-                'change_amount' => $changeAmount,
+                'transaction_date' => $now,
+                'total_amount' => $this->fromMinorUnits($totalAmountMinor),
+                'amount_received' => $this->fromMinorUnits($amountReceivedMinor),
+                'change_amount' => $this->fromMinorUnits($changeAmountMinor),
                 'payment_method' => 'cash',
                 'payment_status' => 'paid',
                 'transaction_status' => 'completed',
             ]);
 
-            foreach ($preparedItems as $prepared) {
+            foreach ($preparedLines as $line) {
                 /** @var Product $product */
-                $product = $prepared['product'];
-                $qty = $prepared['quantity'];
-                $stockBefore = (int) $product->stock_quantity;
+                $product = $line['product'];
+                $qty = $line['quantity'];
+                $stockBefore = $product->stock_quantity;
                 $stockAfter = $stockBefore - $qty;
 
-                // Simpan snapshot harga jual & modal saat transaksi terjadi
                 TransactionItem::create([
-                    'transaction_id' => $tx->id,
+                    'transaction_id' => $createdTx->id,
                     'product_id' => $product->id,
-                    'product_name_snapshot' => $product->name,
-                    'cost_price_at_sale' => $prepared['cost_price'],
-                    'selling_price_at_sale' => $prepared['selling_price'],
                     'quantity' => $qty,
-                    'subtotal' => $prepared['subtotal'],
+                    'cost_price' => $this->fromMinorUnits($line['cost_price_minor']),
+                    'selling_price' => $this->fromMinorUnits($line['selling_price_minor']),
+                    'subtotal' => $this->fromMinorUnits($line['subtotal_minor']),
                 ]);
 
-                // Potong stok produk
                 $product->update([
                     'stock_quantity' => $stockAfter,
                 ]);
 
-                // Catat audit trail pergerakan stok
                 StockMovement::create([
                     'product_id' => $product->id,
                     'user_id' => $user->id,
                     'movement_type' => 'sale',
-                    'quantity' => -$qty,
+                    'quantity' => $qty,
                     'stock_before' => $stockBefore,
                     'stock_after' => $stockAfter,
-                    'reason' => "Penjualan {$tx->transaction_number}",
-                    'transaction_id' => $tx->id,
+                    'reason' => "Penjualan POS ({$createdTx->transaction_number})",
+                    'transaction_id' => $createdTx->id,
+                    'created_at' => $now,
                 ]);
             }
 
-            return $tx->load(['user:id,name', 'items']);
+            return $createdTx->load(['user', 'items.product']);
         });
 
         return response()->json([
@@ -225,28 +240,60 @@ class TransactionController extends Controller
         ], 201);
     }
 
-    private function formatTransaction(Transaction $tx): array
+    private function generateConcurrencySafeTransactionNumber(Carbon $date): string
+    {
+        $prefix = 'TRX-' . $date->format('Ymd') . '-';
+
+        $lastTransaction = Transaction::where('transaction_number', 'like', $prefix . '%')
+            ->orderByDesc('transaction_number')
+            ->lockForUpdate()
+            ->first();
+
+        $nextSequence = 1;
+        if ($lastTransaction) {
+            $lastSequence = (int) substr($lastTransaction->transaction_number, strlen($prefix));
+            $nextSequence = $lastSequence + 1;
+        }
+
+        return $prefix . str_pad((string) $nextSequence, 4, '0', STR_PAD_LEFT);
+    }
+
+    private function toMinorUnits(int|float|string $amount): int
+    {
+        return (int) round(((float) $amount) * 100);
+    }
+
+    private function fromMinorUnits(int $minorUnits): string
+    {
+        return number_format($minorUnits / 100, 2, '.', '');
+    }
+
+    private function formatTransaction(Transaction $transaction): array
     {
         return [
-            'id' => $tx->id,
-            'transaction_number' => $tx->transaction_number,
-            'user_id' => $tx->user_id,
-            'cashier_name' => $tx->user?->name ?? 'Unknown',
-            'transaction_date' => $tx->transaction_date?->format('Y-m-d H:i:s'),
-            'total_amount' => (float) $tx->total_amount,
-            'amount_received' => (float) $tx->amount_received,
-            'change_amount' => (float) $tx->change_amount,
-            'payment_method' => $tx->payment_method,
-            'payment_status' => $tx->payment_status,
-            'transaction_status' => $tx->transaction_status,
-            'items' => $tx->items->map(fn (TransactionItem $item) => [
-                'id' => $item->id,
-                'product_id' => $item->product_id,
-                'product_name_snapshot' => $item->product_name_snapshot,
-                'selling_price_at_sale' => (float) $item->selling_price_at_sale,
-                'quantity' => (int) $item->quantity,
-                'subtotal' => (float) $item->subtotal,
-            ])->values(),
+            'id' => $transaction->id,
+            'transaction_number' => $transaction->transaction_number,
+            'user_id' => $transaction->user_id,
+            'cashier_name' => $transaction->user?->name ?? 'Kasir',
+            'transaction_date' => $transaction->transaction_date?->format('Y-m-d H:i:s'),
+            'total_amount' => (float) $transaction->total_amount,
+            'amount_received' => (float) $transaction->amount_received,
+            'change_amount' => (float) $transaction->change_amount,
+            'payment_method' => $transaction->payment_method,
+            'payment_status' => $transaction->payment_status,
+            'transaction_status' => $transaction->transaction_status,
+            'items' => $transaction->items->map(function (TransactionItem $item) {
+                return [
+                    'id' => $item->id,
+                    'product_id' => $item->product_id,
+                    'product_name' => $item->product?->name ?? 'Produk',
+                    'sku' => $item->product?->sku ?? '-',
+                    'quantity' => $item->quantity,
+                    'cost_price' => (float) $item->cost_price,
+                    'selling_price' => (float) $item->selling_price,
+                    'subtotal' => (float) $item->subtotal,
+                ];
+            })->values(),
         ];
     }
 }
