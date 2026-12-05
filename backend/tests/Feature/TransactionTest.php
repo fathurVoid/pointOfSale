@@ -426,4 +426,36 @@ PHP;
         $this->actingAs($owner)->getJson("/api/transactions/{$txAId}")
             ->assertOk();
     }
+
+    public function test_owner_cashier_dropdown_excludes_owners_and_includes_active_and_inactive_cashiers(): void
+    {
+        $owner = User::factory()->create([
+            'name' => 'Owner Utama',
+            'role' => 'owner',
+            'is_active' => true,
+        ]);
+        $otherOwner = User::factory()->create([
+            'name' => 'Owner Kedua',
+            'role' => 'owner',
+            'is_active' => true,
+        ]);
+        $activeCashier = User::factory()->create([
+            'name' => 'Kasir Aktif',
+            'role' => 'cashier',
+            'is_active' => true,
+        ]);
+        $inactiveCashier = User::factory()->create([
+            'name' => 'Kasir Nonaktif',
+            'role' => 'cashier',
+            'is_active' => false,
+        ]);
+
+        $this->actingAs($owner)->getJson('/api/transactions')
+            ->assertOk()
+            ->assertJsonCount(2, 'cashiers')
+            ->assertJsonFragment(['id' => $activeCashier->id, 'name' => 'Kasir Aktif'])
+            ->assertJsonFragment(['id' => $inactiveCashier->id, 'name' => 'Kasir Nonaktif'])
+            ->assertJsonMissing(['id' => $owner->id, 'name' => 'Owner Utama'])
+            ->assertJsonMissing(['id' => $otherOwner->id, 'name' => 'Owner Kedua']);
+    }
 }

@@ -81,6 +81,7 @@ class TransactionController extends Controller
 
         $cashiers = $user->role === 'owner'
             ? User::query()
+                ->where('role', 'cashier')
                 ->select('id', 'name')
                 ->orderBy('name')
                 ->get()
