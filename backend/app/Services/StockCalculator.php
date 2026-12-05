@@ -18,6 +18,9 @@ class StockCalculator
             if ($qty < 0) {
                 throw new DomainException('Stok hasil penyesuaian tidak boleh negatif.');
             }
+            if ($qty === $current) {
+                throw new DomainException('Stok hasil penyesuaian sama dengan stok saat ini.');
+            }
             return $qty - $current;
         }
 

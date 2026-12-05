@@ -51,4 +51,10 @@ class StockCalculatorTest extends TestCase
         $this->expectException(DomainException::class);
         StockCalculator::delta('hack', 10, 1);
     }
+
+    public function test_adjustment_with_same_stock_is_rejected(): void
+    {
+        $this->expectException(DomainException::class);
+        StockCalculator::delta('stock_adjustment', 10, 10);
+    }
 }
