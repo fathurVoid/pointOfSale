@@ -27,9 +27,11 @@ class CategoryController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $request->merge([
-            'name' => trim((string) $request->input('name')),
-        ]);
+        if ($request->has('name') && is_string($request->input('name'))) {
+            $request->merge([
+                'name' => trim($request->input('name')),
+            ]);
+        }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100', 'unique:categories,name'],
@@ -60,20 +62,26 @@ class CategoryController extends Controller
 
     public function update(Request $request, Category $category): JsonResponse
     {
-        $request->merge([
-            'name' => trim((string) $request->input('name')),
-        ]);
+        if ($request->has('name') && is_string($request->input('name'))) {
+            $request->merge([
+                'name' => trim($request->input('name')),
+            ]);
+        }
+
+        $nameRules = ['string', 'max:100', 'unique:categories,name,' . $category->id];
+
+        if ($request->isMethod('patch')) {
+            array_unshift($nameRules, 'sometimes', 'required');
+        } else {
+            array_unshift($nameRules, 'required');
+        }
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100', 'unique:categories,name,' . $category->id],
-            'description' => ['nullable', 'string', 'max:500'],
+            'name' => $nameRules,
+            'description' => ['sometimes', 'nullable', 'string', 'max:500'],
         ]);
 
-        $category->update([
-            'name' => $validated['name'],
-            'description' => $validated['description'] ?? null,
-        ]);
-
+        $category->update($validated);
         $category->loadCount('products');
 
         return response()->json([

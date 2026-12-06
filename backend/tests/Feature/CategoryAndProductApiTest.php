@@ -10,6 +10,7 @@ use App\Models\TransactionItem;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 use Tests\TestCase;
 
 class CategoryAndProductApiTest extends TestCase
@@ -22,7 +23,37 @@ class CategoryAndProductApiTest extends TestCase
         $this->getJson('/api/products')->assertUnauthorized();
     }
 
-    public function test_owner_can_crud_categories_and_cannot_delete_category_with_products(): void
+    public function test_inactive_users_cannot_access_categories_or_products(): void
+    {
+        $inactiveOwner = $this->createUser('inactive.owner@pos.test', 'Owner Nonaktif', 'owner', false);
+        $inactiveCashier = $this->createUser('inactive.cashier@pos.test', 'Kasir Nonaktif', 'cashier', false);
+        $category = Category::create(['name' => 'Minuman']);
+
+        $this->actingAs($inactiveOwner)
+            ->getJson('/api/categories')
+            ->assertForbidden();
+
+        $this->actingAs($inactiveOwner)
+            ->postJson('/api/categories', ['name' => 'Kategori Baru'])
+            ->assertForbidden();
+
+        $this->actingAs($inactiveCashier)
+            ->getJson('/api/products')
+            ->assertForbidden();
+
+        $this->actingAs($inactiveOwner)
+            ->postJson('/api/products', [
+                'category_id' => $category->id,
+                'name' => 'Produk Uji',
+                'sku' => 'INACT-01',
+                'cost_price' => 1000,
+                'selling_price' => 2000,
+                'unit' => 'pcs',
+            ])
+            ->assertForbidden();
+    }
+
+    public function test_owner_can_crud_and_partially_update_categories_but_cannot_delete_category_with_products(): void
     {
         $owner = $this->createUser('owner@pos.test', 'Owner Toko', 'owner', true);
 
@@ -45,13 +76,41 @@ class CategoryAndProductApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['name']);
 
+        // PUT memperbarui nama dan deskripsi
         $this->actingAs($owner)
             ->putJson("/api/categories/{$categoryId}", [
                 'name' => 'Minuman Segar',
-                'description' => 'Deskripsi diperbarui',
+                'description' => 'Deskripsi awal',
             ])
             ->assertOk()
-            ->assertJsonPath('data.name', 'Minuman Segar');
+            ->assertJsonPath('data.name', 'Minuman Segar')
+            ->assertJsonPath('data.description', 'Deskripsi awal');
+
+        // PATCH hanya description tanpa mengirim name: name harus tetap utuh
+        $this->actingAs($owner)
+            ->patchJson("/api/categories/{$categoryId}", [
+                'description' => 'Deskripsi parsial via PATCH',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Minuman Segar')
+            ->assertJsonPath('data.description', 'Deskripsi parsial via PATCH');
+
+        // PATCH hanya name tanpa mengirim description: description harus tetap utuh
+        $this->actingAs($owner)
+            ->patchJson("/api/categories/{$categoryId}", [
+                'name' => 'Minuman Pilihan',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Minuman Pilihan')
+            ->assertJsonPath('data.description', 'Deskripsi parsial via PATCH');
+
+        // PATCH dengan name kosong tetap ditolak validasi
+        $this->actingAs($owner)
+            ->patchJson("/api/categories/{$categoryId}", [
+                'name' => '',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['name']);
 
         Product::create([
             'category_id' => $categoryId,
@@ -78,10 +137,10 @@ class CategoryAndProductApiTest extends TestCase
         $this->assertDatabaseMissing('categories', ['id' => $emptyCategory->id]);
     }
 
-    public function test_cashier_can_read_active_catalog_but_cannot_mutate_categories_or_products(): void
+    public function test_cashier_can_read_active_catalog_without_archived_metadata_and_cannot_mutate_anything(): void
     {
         $cashier = $this->createUser('cashier@pos.test', 'Kasir Toko', 'cashier', true);
-        $category = Category::create(['name' => 'Makanan']);
+        $category = Category::create(['name' => 'Makanan', 'description' => 'Kategori awal']);
 
         $activeProduct = Product::create([
             'category_id' => $category->id,
@@ -112,20 +171,39 @@ class CategoryAndProductApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data');
 
+        // Cashier tidak menerima produk arsip maupun statistik archived/total pada meta
         $this->actingAs($cashier)
             ->getJson('/api/products?status=all')
             ->assertOk()
             ->assertJsonCount(1, 'data')
-            ->assertJsonPath('data.0.id', $activeProduct->id);
+            ->assertJsonPath('data.0.id', $activeProduct->id)
+            ->assertJsonPath('meta.active', 1)
+            ->assertJsonPath('meta.low_stock', 0)
+            ->assertJsonMissingPath('meta.archived')
+            ->assertJsonMissingPath('meta.total');
 
         $this->actingAs($cashier)
             ->getJson("/api/products/{$archivedProduct->id}")
             ->assertNotFound();
 
+        // Seluruh endpoint mutasi kategori ditolak untuk cashier
         $this->actingAs($cashier)
             ->postJson('/api/categories', ['name' => 'Kategori Ilegal'])
             ->assertForbidden();
 
+        $this->actingAs($cashier)
+            ->putJson("/api/categories/{$category->id}", ['name' => 'Ubah PUT'])
+            ->assertForbidden();
+
+        $this->actingAs($cashier)
+            ->patchJson("/api/categories/{$category->id}", ['description' => 'Ubah PATCH'])
+            ->assertForbidden();
+
+        $this->actingAs($cashier)
+            ->deleteJson("/api/categories/{$category->id}")
+            ->assertForbidden();
+
+        // Seluruh endpoint mutasi produk ditolak untuk cashier
         $this->actingAs($cashier)
             ->postJson('/api/products', [
                 'category_id' => $category->id,
@@ -138,8 +216,23 @@ class CategoryAndProductApiTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($cashier)
+            ->putJson("/api/products/{$activeProduct->id}", ['selling_price' => 9000])
+            ->assertForbidden();
+
+        $this->actingAs($cashier)
+            ->patchJson("/api/products/{$activeProduct->id}", ['selling_price' => 9000])
+            ->assertForbidden();
+
+        $this->actingAs($cashier)
             ->patchJson("/api/products/{$activeProduct->id}/toggle-active")
             ->assertForbidden();
+
+        $this->actingAs($cashier)
+            ->deleteJson("/api/products/{$activeProduct->id}")
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('categories', ['id' => $category->id, 'name' => 'Makanan']);
+        $this->assertDatabaseHas('products', ['id' => $activeProduct->id, 'selling_price' => 6000, 'is_active' => true]);
     }
 
     public function test_owner_can_create_update_filter_archive_and_protect_product_history(): void
@@ -175,6 +268,15 @@ class CategoryAndProductApiTest extends TestCase
             'stock_before' => 0,
             'stock_after' => 8,
         ]);
+
+        // Owner menerima statistik lengkap termasuk archived dan total
+        $this->actingAs($owner)
+            ->getJson('/api/products')
+            ->assertOk()
+            ->assertJsonPath('meta.active', 1)
+            ->assertJsonPath('meta.archived', 0)
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('meta.low_stock', 1);
 
         // Produk yang sudah punya stock_movements tidak boleh dihapus permanen
         $this->actingAs($owner)
@@ -254,6 +356,36 @@ class CategoryAndProductApiTest extends TestCase
         $this->actingAs($owner)
             ->deleteJson("/api/products/{$productId}")
             ->assertUnprocessable();
+    }
+
+    public function test_product_creation_rolls_back_when_stock_initialization_fails(): void
+    {
+        $owner = $this->createUser('owner.rollback@pos.test', 'Owner Rollback', 'owner', true);
+        $category = Category::create(['name' => 'Kategori Rollback']);
+
+        StockMovement::creating(function () {
+            throw new RuntimeException('Simulated stock movement failure');
+        });
+
+        try {
+            $this->actingAs($owner)
+                ->postJson('/api/products', [
+                    'category_id' => $category->id,
+                    'name' => 'Produk Gagal Stok Awal',
+                    'sku' => 'RBK-001',
+                    'cost_price' => 5000,
+                    'selling_price' => 8000,
+                    'stock_quantity' => 12,
+                    'unit' => 'pcs',
+                    'minimum_stock' => 3,
+                ])
+                ->assertStatus(500);
+
+            $this->assertDatabaseMissing('products', ['sku' => 'RBK-001']);
+            $this->assertSame(0, StockMovement::count());
+        } finally {
+            StockMovement::flushEventListeners();
+        }
     }
 
     private function createUser(string $email, string $name, string $role, bool $isActive): User

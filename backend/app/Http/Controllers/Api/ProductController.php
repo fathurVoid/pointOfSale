@@ -51,13 +51,16 @@ class ProductController extends Controller
             ->get();
 
         $meta = [
-            'total' => Product::count(),
             'active' => Product::where('is_active', true)->count(),
-            'archived' => Product::where('is_active', false)->count(),
             'low_stock' => Product::where('is_active', true)
                 ->whereColumn('stock_quantity', '<=', 'minimum_stock')
                 ->count(),
         ];
+
+        if ($isOwner) {
+            $meta['archived'] = Product::where('is_active', false)->count();
+            $meta['total'] = Product::count();
+        }
 
         return response()->json([
             'data' => $products,
@@ -67,11 +70,17 @@ class ProductController extends Controller
 
     public function store(Request $request): JsonResponse
     {
-        $request->merge([
-            'name' => trim((string) $request->input('name')),
-            'sku' => strtoupper(trim((string) $request->input('sku'))),
-            'unit' => trim((string) $request->input('unit')),
-        ]);
+        if ($request->has('name') && is_string($request->input('name'))) {
+            $request->merge(['name' => trim($request->input('name'))]);
+        }
+
+        if ($request->has('sku') && is_string($request->input('sku'))) {
+            $request->merge(['sku' => strtoupper(trim($request->input('sku')))]);
+        }
+
+        if ($request->has('unit') && is_string($request->input('unit'))) {
+            $request->merge(['unit' => trim($request->input('unit'))]);
+        }
 
         $validated = $request->validate([
             'category_id' => ['required', 'integer', 'exists:categories,id'],
@@ -141,16 +150,16 @@ class ProductController extends Controller
 
     public function update(Request $request, Product $product): JsonResponse
     {
-        if ($request->has('name')) {
-            $request->merge(['name' => trim((string) $request->input('name'))]);
+        if ($request->has('name') && is_string($request->input('name'))) {
+            $request->merge(['name' => trim($request->input('name'))]);
         }
 
-        if ($request->has('sku')) {
-            $request->merge(['sku' => strtoupper(trim((string) $request->input('sku')))]);
+        if ($request->has('sku') && is_string($request->input('sku'))) {
+            $request->merge(['sku' => strtoupper(trim($request->input('sku')))]);
         }
 
-        if ($request->has('unit')) {
-            $request->merge(['unit' => trim((string) $request->input('unit'))]);
+        if ($request->has('unit') && is_string($request->input('unit'))) {
+            $request->merge(['unit' => trim($request->input('unit'))]);
         }
 
         $validated = $request->validate([
