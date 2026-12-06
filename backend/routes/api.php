@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\TransactionController;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsOwner;
 use Illuminate\Support\Facades\Route;
@@ -21,10 +22,16 @@ Route::prefix('auth')->group(function () {
     });
 });
 
+// Modul Transaksi & POS (Person 4)
 Route::middleware([
     'auth:sanctum',
     EnsureUserIsActive::class,
 ])->group(function () {
+    Route::get('/pos/products', [TransactionController::class, 'availableProducts']);
+    Route::get('/transactions', [TransactionController::class, 'index']);
+    Route::get('/transactions/{transaction}', [TransactionController::class, 'show']);
+    Route::post('/transactions', [TransactionController::class, 'store']);
+
     Route::get('/categories', [CategoryController::class, 'index']);
     Route::get('/categories/{category}', [CategoryController::class, 'show']);
 

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import api from './lib/api'
 import CategoryManager from './components/CategoryManager'
 import ProductManager from './components/ProductManager'
-import api from './lib/api'
+import CashierPosPage from './pages/CashierPosPage'
+import TransactionHistoryPage from './pages/TransactionHistoryPage'
 
 export default function App() {
   const [user, setUser] = useState(null)
@@ -10,8 +12,72 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [activeTab, setActiveTab] = useState('products')
+  const [activeTab, setActiveTab] = useState('pos')
   const [categoriesRefreshKey, setCategoriesRefreshKey] = useState(0)
+
+  const [products, setProducts] = useState([])
+  const [transactions, setTransactions] = useState([])
+  const [cashiers, setCashiers] = useState([])
+  const [transactionFilters, setTransactionFilters] = useState({
+    search: '',
+    date: '',
+    cashier_id: '',
+  })
+  const [transactionMeta, setTransactionMeta] = useState({
+    current_page: 1,
+    last_page: 1,
+    per_page: 10,
+    total: 0,
+  })
+  const [loadingPosData, setLoadingPosData] = useState(false)
+
+  const fetchTransactions = useCallback(
+    async ({ page = 1, search = '', date = '', cashier_id = '' } = {}) => {
+      const params = { page, per_page: 10 }
+      if (search.trim() !== '') {
+        params.search = search.trim()
+      }
+      if (date !== '') {
+        params.date = date
+      }
+      if (cashier_id !== '') {
+        params.cashier_id = cashier_id
+      }
+
+      const transactionsRes = await api.get('/api/transactions', { params })
+      setTransactions(transactionsRes.data.transactions ?? [])
+      setCashiers(transactionsRes.data.cashiers ?? [])
+      if (transactionsRes.data.meta) {
+        setTransactionMeta(transactionsRes.data.meta)
+      }
+    },
+    [],
+  )
+
+  const fetchPosData = useCallback(async () => {
+    setLoadingPosData(true)
+    try {
+      const [productsRes] = await Promise.all([
+        api.get('/api/pos/products'),
+        fetchTransactions({
+          page: 1,
+          search: transactionFilters.search,
+          date: transactionFilters.date,
+          cashier_id: transactionFilters.cashier_id,
+        }),
+      ])
+      setProducts(productsRes.data.products ?? [])
+    } catch {
+      setError('Gagal memuat data produk atau riwayat transaksi dari server.')
+    } finally {
+      setLoadingPosData(false)
+    }
+  }, [
+    fetchTransactions,
+    transactionFilters.search,
+    transactionFilters.date,
+    transactionFilters.cashier_id,
+  ])
 
   useEffect(() => {
     let mounted = true
@@ -19,7 +85,6 @@ export default function App() {
     async function checkSession() {
       try {
         const response = await api.get('/api/auth/me')
-
         if (mounted) {
           setUser(response.data.user)
         }
@@ -40,6 +105,16 @@ export default function App() {
       mounted = false
     }
   }, [])
+
+  useEffect(() => {
+    if (user) {
+      fetchPosData()
+    } else {
+      setProducts([])
+      setTransactions([])
+      setCashiers([])
+    }
+  }, [user, fetchPosData])
 
   async function handleLogin(event) {
     event.preventDefault()
@@ -85,9 +160,54 @@ export default function App() {
     }
   }
 
+  async function handleCheckoutSuccess({ items, amount_received }) {
+    const response = await api.post('/api/transactions', {
+      items,
+      amount_received,
+    })
+
+    const createdTransaction = response.data.transaction
+    await fetchPosData()
+
+    return createdTransaction
+  }
+
+  const handleFilterChange = useCallback(
+    async ({ search, date, cashier_id = '' }) => {
+      setError('')
+      setTransactionFilters({ search, date, cashier_id })
+      setLoadingPosData(true)
+      try {
+        await fetchTransactions({ page: 1, search, date, cashier_id })
+      } catch {
+        setError('Gagal menerapkan filter riwayat transaksi.')
+      } finally {
+        setLoadingPosData(false)
+      }
+    },
+    [fetchTransactions],
+  )
+
+  async function handlePageChange(newPage) {
+    setError('')
+    setLoadingPosData(true)
+    try {
+      await fetchTransactions({
+        page: newPage,
+        search: transactionFilters.search,
+        date: transactionFilters.date,
+        cashier_id: transactionFilters.cashier_id,
+      })
+    } catch {
+      setError('Gagal memuat halaman riwayat transaksi.')
+    } finally {
+      setLoadingPosData(false)
+    }
+  }
+
   if (loading) {
     return (
-      <main className="min-h-screen grid place-items-center bg-slate-950 text-slate-300">
+      <main className="grid min-h-screen place-items-center bg-slate-950 text-slate-300">
         Memeriksa sesi...
       </main>
     )
@@ -98,77 +218,115 @@ export default function App() {
 
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100">
-        <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur-xs">
-          <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-xs font-medium text-blue-400">
-                Point of Sale Management System
-              </p>
-              <h1 className="text-lg font-semibold text-slate-100">
-                Manajemen Katalog & Inventaris
-              </h1>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="text-right text-xs">
-                <p className="font-medium text-slate-200">{user.name}</p>
-                <p className="text-slate-400">
-                  Role:{' '}
-                  <span className="font-semibold uppercase text-emerald-400">
-                    {user.role}
-                  </span>
+        <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur">
+          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 font-bold text-white">
+                POS
+              </div>
+              <div>
+                <h1 className="text-base font-semibold leading-tight text-slate-100">
+                  Point of Sale System
+                </h1>
+                <p className="text-xs text-slate-400">
+                  {user.name} •{' '}
+                  <span className="uppercase text-blue-400">{user.role}</span>
                 </p>
               </div>
+            </div>
 
+            <nav className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveTab('pos')}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  activeTab === 'pos'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                Kasir / Transaksi
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('history')}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  activeTab === 'history'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                Riwayat Transaksi
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('products')}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  activeTab === 'products'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                Produk
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('categories')}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  activeTab === 'categories'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                Kategori
+              </button>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="rounded-lg bg-red-600 px-3.5 py-2 text-xs font-medium text-white hover:bg-red-500"
+                className="ml-2 rounded-lg border border-red-500/40 bg-red-600/20 px-4 py-2 text-sm font-medium text-red-300 hover:bg-red-600 hover:text-white"
               >
                 Logout
               </button>
-            </div>
+            </nav>
           </div>
-
-          <nav className="mx-auto flex max-w-6xl gap-2 px-6 pb-3">
-            <button
-              type="button"
-              onClick={() => setActiveTab('products')}
-              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                activeTab === 'products'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              Produk
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('categories')}
-              className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                activeTab === 'categories'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-300 hover:bg-slate-800'
-              }`}
-            >
-              Kategori
-            </button>
-          </nav>
         </header>
 
-        <main className="mx-auto max-w-6xl px-6 py-8">
+        <main className="mx-auto max-w-7xl px-4 py-6">
           {error && (
             <p role="alert" className="mb-4 text-sm text-red-400">
               {error}
             </p>
           )}
 
-          {activeTab === 'products' ? (
+          {activeTab === 'pos' && (
+            <CashierPosPage
+              products={products}
+              loadingProducts={loadingPosData}
+              onCheckoutSuccess={handleCheckoutSuccess}
+            />
+          )}
+
+          {activeTab === 'history' && (
+            <TransactionHistoryPage
+              transactions={transactions}
+              cashiers={cashiers}
+              filters={transactionFilters}
+              meta={transactionMeta}
+              loading={loadingPosData}
+              onFilterChange={handleFilterChange}
+              onPageChange={handlePageChange}
+              currentUser={user}
+            />
+          )}
+
+          {activeTab === 'products' && (
             <ProductManager
               isOwner={isOwner}
               categoriesRefreshKey={categoriesRefreshKey}
             />
-          ) : (
+          )}
+
+          {activeTab === 'categories' && (
             <CategoryManager
               isOwner={isOwner}
               onCategoriesChanged={() =>
