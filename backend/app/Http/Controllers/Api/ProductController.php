@@ -4,13 +4,17 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
-use App\Models\StockMovement;
+use App\Services\StockService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class ProductController extends Controller
 {
+    public function __construct(
+        private readonly StockService $stockService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         $isOwner = $request->user()?->role === 'owner';
@@ -103,23 +107,20 @@ class ProductController extends Controller
                 'sku' => $validated['sku'],
                 'cost_price' => $validated['cost_price'],
                 'selling_price' => $validated['selling_price'],
-                'stock_quantity' => $initialStock,
+                'stock_quantity' => 0,
                 'unit' => $validated['unit'],
                 'minimum_stock' => (int) ($validated['minimum_stock'] ?? 0),
                 'is_active' => $validated['is_active'] ?? true,
             ]);
 
             if ($initialStock > 0) {
-                StockMovement::create([
-                    'product_id' => $created->id,
-                    'user_id' => $request->user()->id,
-                    'movement_type' => 'stock_in',
-                    'quantity' => $initialStock,
-                    'stock_before' => 0,
-                    'stock_after' => $initialStock,
-                    'reason' => 'Stok awal produk baru',
-                    'created_at' => now(),
-                ]);
+                $this->stockService->stockIn(
+                    $created->id,
+                    $initialStock,
+                    'Stok awal produk baru',
+                    (int) $request->user()->id,
+                );
+                $created->refresh();
             }
 
             return $created;

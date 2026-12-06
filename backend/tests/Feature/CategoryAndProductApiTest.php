@@ -8,6 +8,7 @@ use App\Models\StockMovement;
 use App\Models\Transaction;
 use App\Models\TransactionItem;
 use App\Models\User;
+use App\Services\StockService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
@@ -358,34 +359,73 @@ class CategoryAndProductApiTest extends TestCase
             ->assertUnprocessable();
     }
 
+    public function test_owner_can_create_product_with_zero_initial_stock_without_creating_stock_movement(): void
+    {
+        $owner = $this->createUser('owner.zerostock@pos.test', 'Owner Zero Stock', 'owner', true);
+        $category = Category::create(['name' => 'Kategori Stok Nol']);
+
+        $initialMovementsCount = StockMovement::count();
+
+        $response = $this->actingAs($owner)
+            ->postJson('/api/products', [
+                'category_id' => $category->id,
+                'name' => 'Produk Stok Awal Nol',
+                'sku' => 'ZERO-001',
+                'cost_price' => 4500,
+                'selling_price' => 6500,
+                'stock_quantity' => 0,
+                'unit' => 'pcs',
+                'minimum_stock' => 5,
+            ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.sku', 'ZERO-001')
+            ->assertJsonPath('data.stock_quantity', 0);
+
+        $productId = $response->json('data.id');
+
+        $this->assertDatabaseHas('products', [
+            'id' => $productId,
+            'sku' => 'ZERO-001',
+            'stock_quantity' => 0,
+        ]);
+
+        $this->assertDatabaseMissing('stock_movements', [
+            'product_id' => $productId,
+        ]);
+
+        $this->assertSame($initialMovementsCount, StockMovement::count());
+    }
+
     public function test_product_creation_rolls_back_when_stock_initialization_fails(): void
     {
         $owner = $this->createUser('owner.rollback@pos.test', 'Owner Rollback', 'owner', true);
         $category = Category::create(['name' => 'Kategori Rollback']);
 
-        StockMovement::creating(function () {
-            throw new RuntimeException('Simulated stock movement failure');
+        // Isolasi failure injection melalui service container tanpa menyentuh event listener global model
+        $this->app->instance(StockService::class, new class extends StockService
+        {
+            public function stockIn(int $productId, int $qty, string $reason, int $userId): StockMovement
+            {
+                throw new RuntimeException('Simulated stock service failure');
+            }
         });
 
-        try {
-            $this->actingAs($owner)
-                ->postJson('/api/products', [
-                    'category_id' => $category->id,
-                    'name' => 'Produk Gagal Stok Awal',
-                    'sku' => 'RBK-001',
-                    'cost_price' => 5000,
-                    'selling_price' => 8000,
-                    'stock_quantity' => 12,
-                    'unit' => 'pcs',
-                    'minimum_stock' => 3,
-                ])
-                ->assertStatus(500);
+        $this->actingAs($owner)
+            ->postJson('/api/products', [
+                'category_id' => $category->id,
+                'name' => 'Produk Gagal Stok Awal',
+                'sku' => 'RBK-001',
+                'cost_price' => 5000,
+                'selling_price' => 8000,
+                'stock_quantity' => 12,
+                'unit' => 'pcs',
+                'minimum_stock' => 3,
+            ])
+            ->assertStatus(500);
 
-            $this->assertDatabaseMissing('products', ['sku' => 'RBK-001']);
-            $this->assertSame(0, StockMovement::count());
-        } finally {
-            StockMovement::flushEventListeners();
-        }
+        $this->assertDatabaseMissing('products', ['sku' => 'RBK-001']);
+        $this->assertSame(0, StockMovement::count());
     }
 
     private function createUser(string $email, string $name, string $role, bool $isActive): User
