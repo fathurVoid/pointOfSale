@@ -18,10 +18,12 @@ class EnsureUserIsActive
             return $next($request);
         }
 
-        Auth::guard('web')->logout();
+        if ($request->hasSession()) {
+            Auth::guard('web')->logout();
 
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+        }
 
         return new JsonResponse([
             'message' => 'Your account has been deactivated.',

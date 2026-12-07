@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import api from './lib/api'
+import CategoryManager from './components/CategoryManager'
+import ProductManager from './components/ProductManager'
 import CashierPosPage from './pages/CashierPosPage'
 import TransactionHistoryPage from './pages/TransactionHistoryPage'
 
@@ -10,8 +12,9 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-
   const [activeTab, setActiveTab] = useState('pos')
+  const [categoriesRefreshKey, setCategoriesRefreshKey] = useState(0)
+
   const [products, setProducts] = useState([])
   const [transactions, setTransactions] = useState([])
   const [cashiers, setCashiers] = useState([])
@@ -211,6 +214,8 @@ export default function App() {
   }
 
   if (user) {
+    const isOwner = user.role === 'owner'
+
     return (
       <div className="min-h-screen bg-slate-950 text-slate-100">
         <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur">
@@ -255,6 +260,28 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab('products')}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  activeTab === 'products'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                Produk
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('categories')}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  activeTab === 'categories'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                Kategori
+              </button>
+              <button
+                type="button"
                 onClick={handleLogout}
                 className="ml-2 rounded-lg border border-red-500/40 bg-red-600/20 px-4 py-2 text-sm font-medium text-red-300 hover:bg-red-600 hover:text-white"
               >
@@ -271,13 +298,15 @@ export default function App() {
             </p>
           )}
 
-          {activeTab === 'pos' ? (
+          {activeTab === 'pos' && (
             <CashierPosPage
               products={products}
               loadingProducts={loadingPosData}
               onCheckoutSuccess={handleCheckoutSuccess}
             />
-          ) : (
+          )}
+
+          {activeTab === 'history' && (
             <TransactionHistoryPage
               transactions={transactions}
               cashiers={cashiers}
@@ -287,6 +316,22 @@ export default function App() {
               onFilterChange={handleFilterChange}
               onPageChange={handlePageChange}
               currentUser={user}
+            />
+          )}
+
+          {activeTab === 'products' && (
+            <ProductManager
+              isOwner={isOwner}
+              categoriesRefreshKey={categoriesRefreshKey}
+            />
+          )}
+
+          {activeTab === 'categories' && (
+            <CategoryManager
+              isOwner={isOwner}
+              onCategoriesChanged={() =>
+                setCategoriesRefreshKey((prev) => prev + 1)
+              }
             />
           )}
         </main>
