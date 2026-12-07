@@ -29,3 +29,16 @@ Route::middleware([
     Route::get('/transactions/{transaction}', [TransactionController::class, 'show']);
     Route::post('/transactions', [TransactionController::class, 'store']);
 });
+// Reporting & dashboard (Person 6)
+Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function () {
+    Route::get('/dashboard', [\App\Http\Controllers\Api\ReportController::class, 'dashboard']);
+    Route::prefix('reports')->controller(\App\Http\Controllers\Api\ReportController::class)->group(function () {
+        Route::get('/summary', 'summary');
+        Route::get('/top-products', 'topProducts');
+        Route::get('/sales-by-product', 'salesByProduct');
+        Route::get('/sales-by-period', 'salesByPeriod');
+        Route::get('/sales-by-cashier', 'salesByCashier');
+        Route::get('/stock-summary', 'stockSummary');
+        Route::get('/export/{format}', 'export')->whereIn('format', ['pdf','xlsx','csv']);
+    });
+});

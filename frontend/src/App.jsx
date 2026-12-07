@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import api from './lib/api'
+import ReportingPage from './pages/ReportingPage'
 import CashierPosPage from './pages/CashierPosPage'
 import TransactionHistoryPage from './pages/TransactionHistoryPage'
 
@@ -11,7 +12,7 @@ export default function App() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
 
-  const [activeTab, setActiveTab] = useState('pos')
+  const [activeTab, setActiveTab] = useState('dashboard')
   const [products, setProducts] = useState([])
   const [transactions, setTransactions] = useState([])
   const [cashiers, setCashiers] = useState([])
@@ -150,6 +151,7 @@ export default function App() {
     try {
       await api.post('/api/auth/logout')
       setUser(null)
+      setActiveTab('dashboard')
       setEmail('')
       setPassword('')
     } catch {
@@ -231,6 +233,8 @@ export default function App() {
             </div>
 
             <nav className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setActiveTab('dashboard')} className="rounded-lg bg-slate-800 px-4 py-2 text-sm">Dashboard</button>
+              {user.role === 'owner' && <button type="button" onClick={() => setActiveTab('reports')} className="rounded-lg bg-slate-800 px-4 py-2 text-sm">Laporan</button>}
               <button
                 type="button"
                 onClick={() => setActiveTab('pos')}
@@ -271,7 +275,9 @@ export default function App() {
             </p>
           )}
 
-          {activeTab === 'pos' ? (
+          {(activeTab === 'dashboard' || (activeTab === 'reports' && user.role === 'owner')) ? (
+            <ReportingPage user={user} mode={activeTab} onPos={() => setActiveTab('pos')} />
+          ) : activeTab === 'pos' ? (
             <CashierPosPage
               products={products}
               loadingProducts={loadingPosData}
