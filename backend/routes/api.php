@@ -1,8 +1,12 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\EnsureUserIsOwner;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('auth')->group(function () {
@@ -28,11 +32,31 @@ Route::middleware([
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::get('/transactions/{transaction}', [TransactionController::class, 'show']);
     Route::post('/transactions', [TransactionController::class, 'store']);
+
+    Route::get('/categories', [CategoryController::class, 'index']);
+    Route::get('/categories/{category}', [CategoryController::class, 'show']);
+
+    Route::get('/products', [ProductController::class, 'index']);
+    Route::get('/products/{product}', [ProductController::class, 'show']);
+
+    Route::middleware(EnsureUserIsOwner::class)->group(function () {
+        Route::post('/categories', [CategoryController::class, 'store']);
+        Route::put('/categories/{category}', [CategoryController::class, 'update']);
+        Route::patch('/categories/{category}', [CategoryController::class, 'update']);
+        Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
+
+        Route::post('/products', [ProductController::class, 'store']);
+        Route::put('/products/{product}', [ProductController::class, 'update']);
+        Route::patch('/products/{product}', [ProductController::class, 'update']);
+        Route::patch('/products/{product}/toggle-active', [ProductController::class, 'toggleActive']);
+        Route::delete('/products/{product}', [ProductController::class, 'destroy']);
+    });
 });
+
 // Reporting & dashboard (Person 6)
 Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function () {
-    Route::get('/dashboard', [\App\Http\Controllers\Api\ReportController::class, 'dashboard']);
-    Route::prefix('reports')->controller(\App\Http\Controllers\Api\ReportController::class)->group(function () {
+    Route::get('/dashboard', [ReportController::class, 'dashboard']);
+    Route::prefix('reports')->controller(ReportController::class)->group(function () {
         Route::get('/summary', 'summary');
         Route::get('/top-products', 'topProducts');
         Route::get('/sales-by-product', 'salesByProduct');
