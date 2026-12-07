@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import api from './lib/api'
 import CategoryManager from './components/CategoryManager'
 import ProductManager from './components/ProductManager'
+import ReportingPage from './pages/ReportingPage'
 import CashierPosPage from './pages/CashierPosPage'
 import TransactionHistoryPage from './pages/TransactionHistoryPage'
 
@@ -12,7 +13,7 @@ export default function App() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [activeTab, setActiveTab] = useState('pos')
+  const [activeTab, setActiveTab] = useState('dashboard')
   const [categoriesRefreshKey, setCategoriesRefreshKey] = useState(0)
 
   const [products, setProducts] = useState([])
@@ -153,6 +154,7 @@ export default function App() {
     try {
       await api.post('/api/auth/logout')
       setUser(null)
+      setActiveTab('dashboard')
       setEmail('')
       setPassword('')
     } catch {
@@ -238,6 +240,30 @@ export default function App() {
             <nav className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={() => setActiveTab('dashboard')}
+                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                  activeTab === 'dashboard'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                Dashboard
+              </button>
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('reports')}
+                  className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                    activeTab === 'reports'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                  }`}
+                >
+                  Laporan
+                </button>
+              )}
+              <button
+                type="button"
                 onClick={() => setActiveTab('pos')}
                 className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
                   activeTab === 'pos'
@@ -296,6 +322,22 @@ export default function App() {
             <p role="alert" className="mb-4 text-sm text-red-400">
               {error}
             </p>
+          )}
+
+          {activeTab === 'dashboard' && (
+            <ReportingPage
+              user={user}
+              mode="dashboard"
+              onPos={() => setActiveTab('pos')}
+            />
+          )}
+
+          {activeTab === 'reports' && isOwner && (
+            <ReportingPage
+              user={user}
+              mode="reports"
+              onPos={() => setActiveTab('pos')}
+            />
           )}
 
           {activeTab === 'pos' && (

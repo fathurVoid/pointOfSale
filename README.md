@@ -231,3 +231,7 @@ Ketentuan:
 
 - [`docs/architecture.md`](docs/architecture.md) — arsitektur sistem dan batas keamanan.
 - [`docs/decisions.md`](docs/decisions.md) — keputusan teknis yang telah disetujui dan daftar keputusan yang belum diselesaikan.
+
+## Reporting (Person 6)
+
+Owner: Dashboard and Laporan (date, product and cashier filters, PDF/XLSX downloads). Cashier: own dashboard only. Sales use historical transaction item prices; cancelled transactions are excluded. Gross profit excludes operating expenses. See [report testing](docs/testing.md).

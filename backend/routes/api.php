@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsOwner;
@@ -49,5 +50,19 @@ Route::middleware([
         Route::patch('/products/{product}', [ProductController::class, 'update']);
         Route::patch('/products/{product}/toggle-active', [ProductController::class, 'toggleActive']);
         Route::delete('/products/{product}', [ProductController::class, 'destroy']);
+    });
+});
+
+// Reporting & dashboard (Person 6)
+Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function () {
+    Route::get('/dashboard', [ReportController::class, 'dashboard']);
+    Route::prefix('reports')->controller(ReportController::class)->group(function () {
+        Route::get('/summary', 'summary');
+        Route::get('/top-products', 'topProducts');
+        Route::get('/sales-by-product', 'salesByProduct');
+        Route::get('/sales-by-period', 'salesByPeriod');
+        Route::get('/sales-by-cashier', 'salesByCashier');
+        Route::get('/stock-summary', 'stockSummary');
+        Route::get('/export/{format}', 'export')->whereIn('format', ['pdf','xlsx','csv']);
     });
 });
