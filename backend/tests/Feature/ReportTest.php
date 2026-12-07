@@ -62,7 +62,7 @@ class ReportTest extends TestCase
 
     public function test_summary_uses_historical_prices_and_excludes_cancelled_transactions(): void
     {
-        $cashier = User::factory()->create(['role' => 'cashier']);
+        $cashier = User::factory()->create(['role' => 'cashier', 'is_active' => true]);
         $product = $this->makeProduct();
 
         $this->makeTransaction($cashier, $product, 'completed', '2026-12-01 10:00:00', 2);
@@ -90,8 +90,8 @@ class ReportTest extends TestCase
 
     public function test_cashier_summary_is_limited_to_own_transactions_and_owner_reports_are_forbidden(): void
     {
-        $cashier = User::factory()->create(['role' => 'cashier']);
-        $otherCashier = User::factory()->create(['role' => 'cashier']);
+        $cashier = User::factory()->create(['role' => 'cashier', 'is_active' => true]);
+        $otherCashier = User::factory()->create(['role' => 'cashier', 'is_active' => true]);
         $product = $this->makeProduct();
 
         $this->makeTransaction($cashier, $product, 'completed', '2026-12-01 10:00:00', 2);
@@ -114,7 +114,7 @@ class ReportTest extends TestCase
 
     public function test_owner_can_access_reporting_endpoints(): void
     {
-        $owner = User::factory()->create(['role' => 'owner']);
+        $owner = User::factory()->create(['role' => 'owner', 'is_active' => true]);
 
         $this->actingAs($owner)
             ->getJson('/api/reports/sales-by-period')
