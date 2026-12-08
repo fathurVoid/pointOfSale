@@ -1,0 +1,91 @@
+name: pos-prod
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pos}
+      POSTGRES_USER: ${POSTGRES_USER:-pos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env.prod}
+    volumes:
+      - db_data:/var/lib/postgresql
+    networks:
+      - pos_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile.prod
+    restart: unless-stopped
+    environment:
+      APP_NAME: POS
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY:?Isi APP_KEY di .env.prod}
+      APP_URL: ${APP_SCHEME:-https}://${APP_DOMAIN:?Isi APP_DOMAIN di .env.prod}
+      FRONTEND_URL: ${APP_SCHEME:-https}://${APP_DOMAIN}
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: warning
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: ${POSTGRES_DB:-pos}
+      DB_USERNAME: ${POSTGRES_USER:-pos}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env.prod}
+      SESSION_DRIVER: database
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+      SANCTUM_STATEFUL_DOMAINS: ${APP_DOMAIN}
+      CORS_ALLOWED_ORIGINS: ${APP_SCHEME:-https}://${APP_DOMAIN}
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      PHP_CLI_SERVER_WORKERS: "4"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - pos_network
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/caddy/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - pos_network
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      - web
+    networks:
+      - pos_network
+
+volumes:
+  db_data:
+
+networks:
+  pos_network:
+    driver: bridge
