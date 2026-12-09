@@ -1,62 +1,78 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from "react";
+import ReceiptModal from "../components/receipts/ReceiptModal";
+import { downloadReceiptPdf } from "../utils/receiptPdf";
 
 function formatRupiah(amount) {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
     minimumFractionDigits: 0,
-  }).format(amount)
+  }).format(amount);
 }
 
 export default function TransactionHistoryPage({
   transactions,
   cashiers = [],
-  filters = { search: '', date: '', cashier_id: '' },
+  filters = { search: "", date: "", cashier_id: "" },
   meta = { current_page: 1, last_page: 1, total: transactions.length },
   loading = false,
   onFilterChange,
   onPageChange,
   currentUser,
 }) {
-  const [searchNumber, setSearchNumber] = useState(filters.search ?? '')
-  const [dateFilter, setDateFilter] = useState(filters.date ?? '')
+  const [searchNumber, setSearchNumber] = useState(filters.search ?? "");
+  const [dateFilter, setDateFilter] = useState(filters.date ?? "");
   const [cashierFilter, setCashierFilter] = useState(
-    filters.cashier_id ? String(filters.cashier_id) : '',
-  )
-  const [selectedTransaction, setSelectedTransaction] = useState(null)
-  const isInitialMount = useRef(true)
+    filters.cashier_id ? String(filters.cashier_id) : "",
+  );
+  const [selectedTransaction, setSelectedTransaction] = useState(null);
+  const [receiptTransaction, setReceiptTransaction] = useState(null);
+  const [isReceiptOpen, setIsReceiptOpen] = useState(false);
+  const isInitialMount = useRef(true);
 
-  const isOwner = currentUser?.role === 'owner'
+  const isOwner = currentUser?.role === "owner";
 
   useEffect(() => {
     if (isInitialMount.current) {
-      isInitialMount.current = false
-      return
+      isInitialMount.current = false;
+      return;
     }
 
     if (!onFilterChange) {
-      return
+      return;
     }
 
     const timer = setTimeout(() => {
       onFilterChange({
         search: searchNumber,
         date: dateFilter,
-        cashier_id: isOwner ? cashierFilter : '',
-      })
-    }, 300)
+        cashier_id: isOwner ? cashierFilter : "",
+      });
+    }, 300);
 
-    return () => clearTimeout(timer)
-  }, [searchNumber, dateFilter, cashierFilter, isOwner, onFilterChange])
+    return () => clearTimeout(timer);
+  }, [searchNumber, dateFilter, cashierFilter, isOwner, onFilterChange]);
 
   function handleResetFilters() {
-    setSearchNumber('')
-    setDateFilter('')
-    setCashierFilter('')
+    setSearchNumber("");
+    setDateFilter("");
+    setCashierFilter("");
+  }
+
+  function handleOpenReprint(tx) {
+    setReceiptTransaction(tx);
+    setIsReceiptOpen(true);
+  }
+
+  function handleCloseReceipt() {
+    setIsReceiptOpen(false);
+    setReceiptTransaction(null);
   }
 
   const hasActiveFilters =
-    searchNumber !== '' || dateFilter !== '' || (isOwner && cashierFilter !== '')
+    searchNumber !== "" ||
+    dateFilter !== "" ||
+    (isOwner && cashierFilter !== "");
 
   return (
     <div className="space-y-4">
@@ -68,8 +84,8 @@ export default function TransactionHistoryPage({
             </h2>
             <p className="text-xs text-slate-400">
               {isOwner
-                ? 'Menampilkan seluruh riwayat transaksi toko.'
-                : 'Menampilkan riwayat transaksi yang Anda proses.'}
+                ? "Menampilkan seluruh riwayat transaksi toko."
+                : "Menampilkan riwayat transaksi yang Anda proses."}
             </p>
           </div>
 
@@ -80,7 +96,7 @@ export default function TransactionHistoryPage({
 
         <div
           className={`mt-4 grid grid-cols-1 gap-3 ${
-            isOwner ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+            isOwner ? "sm:grid-cols-4" : "sm:grid-cols-3"
           }`}
         >
           <input
@@ -177,13 +193,22 @@ export default function TransactionHistoryPage({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTransaction(tx)}
-                        className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
-                      >
-                        Detail Item
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedTransaction(tx)}
+                          className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                        >
+                          Detail Item
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenReprint(tx)}
+                          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500"
+                        >
+                          Cetak Struk
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -233,7 +258,7 @@ export default function TransactionHistoryPage({
                   Detail Transaksi
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Kasir: {selectedTransaction.cashier_name} •{' '}
+                  Kasir: {selectedTransaction.cashier_name} •{" "}
                   {selectedTransaction.transaction_date}
                 </p>
               </div>
@@ -288,6 +313,15 @@ export default function TransactionHistoryPage({
           </div>
         </div>
       )}
+
+      {/* Modal Struk / Cetak Ulang */}
+      <ReceiptModal
+        isOpen={isReceiptOpen}
+        onClose={handleCloseReceipt}
+        transaction={receiptTransaction}
+        isReprint={true}
+        onDownloadPdf={downloadReceiptPdf}
+      />
     </div>
-  )
+  );
 }
