@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import api from '../lib/api'
 
 const MOVEMENT_LABELS = {
@@ -30,6 +30,9 @@ const ACTIONS = {
   },
 }
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+
 function formatDateTime(value) {
   if (!value) {
     return '-'
@@ -60,6 +63,7 @@ export default function StockManager() {
   const [search, setSearch] = useState('')
   const [lowStockOnly, setLowStockOnly] = useState(false)
   const [loadingProducts, setLoadingProducts] = useState(true)
+  const [productsError, setProductsError] = useState('')
 
   const [movements, setMovements] = useState([])
   const [movementMeta, setMovementMeta] = useState({
@@ -70,16 +74,27 @@ export default function StockManager() {
   const [movementPage, setMovementPage] = useState(1)
   const [typeFilter, setTypeFilter] = useState('')
   const [productFilter, setProductFilter] = useState(null)
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
   const [loadingMovements, setLoadingMovements] = useState(true)
+  const [movementsError, setMovementsError] = useState('')
 
   const [reloadKey, setReloadKey] = useState(0)
-  const [feedback, setFeedback] = useState({ type: '', text: '' })
+  const [notice, setNotice] = useState('')
 
   const [modal, setModal] = useState(null)
   const [value, setValue] = useState('')
   const [reason, setReason] = useState('')
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  const submittingRef = useRef(false)
+  const triggerRef = useRef(null)
+  const modalRef = useRef(null)
+
+  const dateRangeInvalid =
+    startDate !== '' && endDate !== '' && endDate < startDate
+  const isModalOpen = modal !== null
 
   useEffect(() => {
     let ignore = false
@@ -101,10 +116,11 @@ export default function StockManager() {
         if (!ignore) {
           setProducts(response.data.data ?? [])
           setProductMeta(response.data.meta ?? { active: 0, low_stock: 0 })
+          setProductsError('')
         }
       } catch {
         if (!ignore) {
-          setFeedback({ type: 'error', text: 'Gagal memuat daftar stok.' })
+          setProductsError('Gagal memuat daftar stok.')
         }
       } finally {
         if (!ignore) {
@@ -121,6 +137,10 @@ export default function StockManager() {
   }, [search, lowStockOnly, reloadKey])
 
   useEffect(() => {
+    if (dateRangeInvalid) {
+      return undefined
+    }
+
     let ignore = false
 
     async function loadMovements() {
@@ -134,6 +154,12 @@ export default function StockManager() {
         if (productFilter) {
           params.product_id = productFilter.id
         }
+        if (startDate !== '') {
+          params.start_date = startDate
+        }
+        if (endDate !== '') {
+          params.end_date = endDate
+        }
 
         const response = await api.get('/api/stock-movements', { params })
 
@@ -142,13 +168,11 @@ export default function StockManager() {
           setMovementMeta(
             response.data.meta ?? { current_page: 1, last_page: 1, total: 0 },
           )
+          setMovementsError('')
         }
       } catch {
         if (!ignore) {
-          setFeedback({
-            type: 'error',
-            text: 'Gagal memuat riwayat pergerakan stok.',
-          })
+          setMovementsError('Gagal memuat riwayat pergerakan stok.')
         }
       } finally {
         if (!ignore) {
@@ -162,9 +186,64 @@ export default function StockManager() {
     return () => {
       ignore = true
     }
-  }, [movementPage, typeFilter, productFilter, reloadKey])
+  }, [
+    movementPage,
+    typeFilter,
+    productFilter,
+    startDate,
+    endDate,
+    dateRangeInvalid,
+    reloadKey,
+  ])
 
-  function openModal(product, action) {
+  useEffect(() => {
+    if (!isModalOpen) {
+      return undefined
+    }
+
+    const trigger = triggerRef.current
+    document.getElementById('stock-value')?.focus()
+
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        if (!submittingRef.current) {
+          setModal(null)
+        }
+        return
+      }
+
+      if (event.key !== 'Tab' || !modalRef.current) {
+        return
+      }
+
+      const focusable = modalRef.current.querySelectorAll(FOCUSABLE_SELECTOR)
+
+      if (focusable.length === 0) {
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      trigger?.focus?.()
+    }
+  }, [isModalOpen])
+
+  function openModal(product, action, event) {
+    triggerRef.current = event.currentTarget
     setModal({ product, action })
     setValue('')
     setReason('')
@@ -172,7 +251,7 @@ export default function StockManager() {
   }
 
   function closeModal() {
-    if (!submitting) {
+    if (!submittingRef.current) {
       setModal(null)
     }
   }
@@ -180,7 +259,7 @@ export default function StockManager() {
   async function handleSubmit(event) {
     event.preventDefault()
 
-    if (!modal) {
+    if (submittingRef.current || !modal) {
       return
     }
 
@@ -195,8 +274,11 @@ export default function StockManager() {
     }
 
     const action = ACTIONS[modal.action]
+
+    submittingRef.current = true
     setSubmitting(true)
     setFormError('')
+    setNotice('')
 
     try {
       const response = await api.post(
@@ -208,16 +290,16 @@ export default function StockManager() {
       )
 
       const movement = response.data.data
-      setFeedback({
-        type: 'success',
-        text: `${response.data.message} ${modal.product.name}: ${movement.stock_before} → ${movement.stock_after}.`,
-      })
+      setNotice(
+        `${response.data.message} ${modal.product.name}: ${movement.stock_before} → ${movement.stock_after}.`,
+      )
       setModal(null)
       setMovementPage(1)
       setReloadKey((previous) => previous + 1)
     } catch (err) {
       setFormError(errorMessage(err))
     } finally {
+      submittingRef.current = false
       setSubmitting(false)
     }
   }
@@ -229,6 +311,12 @@ export default function StockManager() {
 
   function clearProductFilter() {
     setProductFilter(null)
+    setMovementPage(1)
+  }
+
+  function clearDates() {
+    setStartDate('')
+    setEndDate('')
     setMovementPage(1)
   }
 
@@ -251,16 +339,12 @@ export default function StockManager() {
         </div>
       </section>
 
-      {feedback.text && (
+      {notice && (
         <p
-          role={feedback.type === 'error' ? 'alert' : 'status'}
-          className={`rounded-lg border px-4 py-3 text-sm ${
-            feedback.type === 'error'
-              ? 'border-red-500/40 bg-red-600/10 text-red-300'
-              : 'border-emerald-500/40 bg-emerald-600/10 text-emerald-300'
-          }`}
+          role="status"
+          className="rounded-lg border border-emerald-500/40 bg-emerald-600/10 px-4 py-3 text-sm text-emerald-300"
         >
-          {feedback.text}
+          {notice}
         </p>
       )}
 
@@ -270,7 +354,7 @@ export default function StockManager() {
             <h2 className="text-lg font-semibold text-slate-100">Stok Produk</h2>
             <p className="mt-1 text-xs text-slate-400">
               Tambah, kurangi, atau sesuaikan stok. Setiap perubahan tercatat di
-              riwayat.
+              riwayat. Produk yang diarsipkan tidak dapat diubah stoknya.
             </p>
           </div>
 
@@ -280,6 +364,7 @@ export default function StockManager() {
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Cari nama atau SKU"
+              aria-label="Cari produk"
               className="rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
             />
             <label className="flex items-center gap-2 text-sm text-slate-300">
@@ -292,6 +377,15 @@ export default function StockManager() {
             </label>
           </div>
         </div>
+
+        {productsError && (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg border border-red-500/40 bg-red-600/10 px-4 py-3 text-sm text-red-300"
+          >
+            {productsError}
+          </p>
+        )}
 
         <div className="mt-5 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -352,21 +446,23 @@ export default function StockManager() {
                         <div className="flex flex-wrap gap-2">
                           <button
                             type="button"
-                            onClick={() => openModal(product, 'in')}
+                            onClick={(event) => openModal(product, 'in', event)}
                             className="rounded-md bg-emerald-600/20 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-600 hover:text-white"
                           >
                             Masuk
                           </button>
                           <button
                             type="button"
-                            onClick={() => openModal(product, 'out')}
+                            onClick={(event) => openModal(product, 'out', event)}
                             className="rounded-md bg-amber-600/20 px-2.5 py-1 text-xs font-medium text-amber-300 hover:bg-amber-600 hover:text-white"
                           >
                             Keluar
                           </button>
                           <button
                             type="button"
-                            onClick={() => openModal(product, 'adjust')}
+                            onClick={(event) =>
+                              openModal(product, 'adjust', event)
+                            }
                             className="rounded-md bg-blue-600/20 px-2.5 py-1 text-xs font-medium text-blue-300 hover:bg-blue-600 hover:text-white"
                           >
                             Sesuaikan
@@ -389,7 +485,7 @@ export default function StockManager() {
       </section>
 
       <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-100">
               Riwayat Pergerakan Stok
@@ -409,12 +505,48 @@ export default function StockManager() {
                 Produk: {productFilter.name} ✕
               </button>
             )}
+
+            <label className="flex items-center gap-2 text-xs text-slate-400">
+              Dari
+              <input
+                type="date"
+                value={startDate}
+                onChange={(event) => {
+                  setStartDate(event.target.value)
+                  setMovementPage(1)
+                }}
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+              />
+            </label>
+            <label className="flex items-center gap-2 text-xs text-slate-400">
+              Sampai
+              <input
+                type="date"
+                value={endDate}
+                onChange={(event) => {
+                  setEndDate(event.target.value)
+                  setMovementPage(1)
+                }}
+                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+              />
+            </label>
+            {(startDate !== '' || endDate !== '') && (
+              <button
+                type="button"
+                onClick={clearDates}
+                className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-700"
+              >
+                Reset tanggal
+              </button>
+            )}
+
             <select
               value={typeFilter}
               onChange={(event) => {
                 setTypeFilter(event.target.value)
                 setMovementPage(1)
               }}
+              aria-label="Filter jenis pergerakan"
               className="rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
             >
               <option value="">Semua jenis</option>
@@ -426,6 +558,21 @@ export default function StockManager() {
             </select>
           </div>
         </div>
+
+        {dateRangeInvalid && (
+          <p role="alert" className="mt-4 text-sm text-red-400">
+            Tanggal akhir tidak boleh lebih awal dari tanggal mulai.
+          </p>
+        )}
+
+        {movementsError && (
+          <p
+            role="alert"
+            className="mt-4 rounded-lg border border-red-500/40 bg-red-600/10 px-4 py-3 text-sm text-red-300"
+          >
+            {movementsError}
+          </p>
+        )}
 
         <div className="mt-5 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -518,82 +665,94 @@ export default function StockManager() {
 
       {modal && activeAction && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 px-4">
-          <form
-            onSubmit={handleSubmit}
-            className="w-full max-w-md space-y-4 rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl"
+          <div
+            ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="stock-modal-title"
+            aria-describedby="stock-modal-description"
+            className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-xl"
           >
-            <div>
-              <h3 className="text-lg font-semibold text-slate-100">
-                {activeAction.label}
-              </h3>
-              <p className="mt-1 text-sm text-slate-400">
-                {modal.product.name} (stok saat ini:{' '}
-                {modal.product.stock_quantity})
-              </p>
-            </div>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div>
+                <h3
+                  id="stock-modal-title"
+                  className="text-lg font-semibold text-slate-100"
+                >
+                  {activeAction.label}
+                </h3>
+                <p
+                  id="stock-modal-description"
+                  className="mt-1 text-sm text-slate-400"
+                >
+                  {modal.product.name} (stok saat ini:{' '}
+                  {modal.product.stock_quantity})
+                </p>
+              </div>
 
-            <div>
-              <label
-                htmlFor="stock-value"
-                className="mb-1.5 block text-sm text-slate-300"
-              >
-                {activeAction.fieldLabel}
-              </label>
-              <input
-                id="stock-value"
-                type="number"
-                min={modal.action === 'adjust' ? 0 : 1}
-                step="1"
-                required
-                value={value}
-                onChange={(event) => setValue(event.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
-              />
-            </div>
+              <div>
+                <label
+                  htmlFor="stock-value"
+                  className="mb-1.5 block text-sm text-slate-300"
+                >
+                  {activeAction.fieldLabel}
+                </label>
+                <input
+                  id="stock-value"
+                  type="number"
+                  min={modal.action === 'adjust' ? 0 : 1}
+                  step="1"
+                  required
+                  value={value}
+                  onChange={(event) => setValue(event.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+                />
+              </div>
 
-            <div>
-              <label
-                htmlFor="stock-reason"
-                className="mb-1.5 block text-sm text-slate-300"
-              >
-                Alasan
-              </label>
-              <input
-                id="stock-reason"
-                type="text"
-                maxLength={255}
-                required
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
-                placeholder="Contoh: barang datang dari supplier"
-              />
-            </div>
+              <div>
+                <label
+                  htmlFor="stock-reason"
+                  className="mb-1.5 block text-sm text-slate-300"
+                >
+                  Alasan
+                </label>
+                <input
+                  id="stock-reason"
+                  type="text"
+                  maxLength={255}
+                  required
+                  value={reason}
+                  onChange={(event) => setReason(event.target.value)}
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-sm text-slate-100 outline-none focus:border-blue-500"
+                  placeholder="Contoh: barang datang dari supplier"
+                />
+              </div>
 
-            {formError && (
-              <p role="alert" className="text-sm text-red-400">
-                {formError}
-              </p>
-            )}
+              {formError && (
+                <p role="alert" className="text-sm text-red-400">
+                  {formError}
+                </p>
+              )}
 
-            <div className="flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={closeModal}
-                disabled={submitting}
-                className="rounded-lg bg-slate-800 px-4 py-2 text-sm text-slate-200 hover:bg-slate-700 disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {submitting ? 'Menyimpan...' : 'Simpan'}
-              </button>
-            </div>
-          </form>
+              <div className="flex justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  disabled={submitting}
+                  className="rounded-lg bg-slate-800 px-4 py-2 text-sm text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {submitting ? 'Menyimpan...' : 'Simpan'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

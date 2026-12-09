@@ -19,11 +19,18 @@ class StockController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $endDateRules = ['nullable', 'date'];
+
+        // end_date hanya dibandingkan dengan start_date jika start_date dikirim.
+        if ($request->filled('start_date')) {
+            $endDateRules[] = 'after_or_equal:start_date';
+        }
+
         $validated = $request->validate([
             'product_id' => ['nullable', 'integer', 'exists:products,id'],
             'movement_type' => ['nullable', 'in:stock_in,stock_out,stock_adjustment,sale,cancellation_return'],
             'start_date' => ['nullable', 'date'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'end_date' => $endDateRules,
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -51,6 +58,7 @@ class StockController extends Controller
     public function stockIn(Request $request, Product $product): JsonResponse
     {
         $validated = $this->validateQuantity($request);
+        $this->ensureProductIsActive($product);
 
         return $this->perform(
             fn () => $this->stockService->stockIn(
@@ -67,6 +75,7 @@ class StockController extends Controller
     public function stockOut(Request $request, Product $product): JsonResponse
     {
         $validated = $this->validateQuantity($request);
+        $this->ensureProductIsActive($product);
 
         return $this->perform(
             fn () => $this->stockService->stockOut(
@@ -86,6 +95,7 @@ class StockController extends Controller
             'new_stock' => ['required', 'integer', 'min:0', 'max:1000000'],
             'reason' => ['required', 'string', 'max:255'],
         ]);
+        $this->ensureProductIsActive($product);
 
         return $this->perform(
             fn () => $this->stockService->adjust(
@@ -105,6 +115,15 @@ class StockController extends Controller
             'quantity' => ['required', 'integer', 'min:1', 'max:1000000'],
             'reason' => ['required', 'string', 'max:255'],
         ]);
+    }
+
+    private function ensureProductIsActive(Product $product): void
+    {
+        if (! $product->is_active) {
+            throw ValidationException::withMessages([
+                'product' => ['Produk diarsipkan. Aktifkan kembali produk sebelum mengubah stok.'],
+            ]);
+        }
     }
 
     private function perform(callable $operation, string $field, string $message): JsonResponse
