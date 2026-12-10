@@ -95,6 +95,7 @@ export default function StockManager() {
   const dateRangeInvalid =
     startDate !== '' && endDate !== '' && endDate < startDate
   const isModalOpen = modal !== null
+  const isLoadingMovements = loadingMovements && !dateRangeInvalid
 
   useEffect(() => {
     let ignore = false
@@ -387,7 +388,11 @@ export default function StockManager() {
           </p>
         )}
 
-        <div className="mt-5 overflow-x-auto">
+        <div
+          className={`mt-5 overflow-x-auto transition-opacity ${loadingProducts ? 'opacity-60' : ''
+            }`}
+          aria-busy={loadingProducts}
+        >
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
               <tr>
@@ -399,7 +404,7 @@ export default function StockManager() {
               </tr>
             </thead>
             <tbody>
-              {loadingProducts && (
+              {loadingProducts && products.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-3 py-6 text-center text-slate-400">
                     Memuat...
@@ -415,70 +420,68 @@ export default function StockManager() {
                 </tr>
               )}
 
-              {!loadingProducts &&
-                products.map((product) => {
-                  const isLow =
-                    Number(product.stock_quantity) <=
-                    Number(product.minimum_stock)
+              {products.map((product) => {
+                const isLow =
+                  Number(product.stock_quantity) <=
+                  Number(product.minimum_stock)
 
-                  return (
-                    <tr
-                      key={product.id}
-                      className="border-b border-slate-800/60 text-slate-200"
-                    >
-                      <td className="px-3 py-3">{product.name}</td>
-                      <td className="px-3 py-3 text-slate-400">{product.sku}</td>
-                      <td className="px-3 py-3 text-right">
-                        <span
-                          className={`rounded-md px-2 py-0.5 font-medium ${
-                            isLow
-                              ? 'bg-red-600/20 text-red-300'
-                              : 'text-slate-100'
+                return (
+                  <tr
+                    key={product.id}
+                    className="border-b border-slate-800/60 text-slate-200"
+                  >
+                    <td className="px-3 py-3">{product.name}</td>
+                    <td className="px-3 py-3 text-slate-400">{product.sku}</td>
+                    <td className="px-3 py-3 text-right">
+                      <span
+                        className={`rounded-md px-2 py-0.5 font-medium ${isLow
+                          ? 'bg-red-600/20 text-red-300'
+                          : 'text-slate-100'
                           }`}
+                      >
+                        {product.stock_quantity}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3 text-right text-slate-400">
+                      {product.minimum_stock}
+                    </td>
+                    <td className="px-3 py-3">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={(event) => openModal(product, 'in', event)}
+                          className="rounded-md bg-emerald-600/20 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-600 hover:text-white"
                         >
-                          {product.stock_quantity}
-                        </span>
-                      </td>
-                      <td className="px-3 py-3 text-right text-slate-400">
-                        {product.minimum_stock}
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            onClick={(event) => openModal(product, 'in', event)}
-                            className="rounded-md bg-emerald-600/20 px-2.5 py-1 text-xs font-medium text-emerald-300 hover:bg-emerald-600 hover:text-white"
-                          >
-                            Masuk
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(event) => openModal(product, 'out', event)}
-                            className="rounded-md bg-amber-600/20 px-2.5 py-1 text-xs font-medium text-amber-300 hover:bg-amber-600 hover:text-white"
-                          >
-                            Keluar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(event) =>
-                              openModal(product, 'adjust', event)
-                            }
-                            className="rounded-md bg-blue-600/20 px-2.5 py-1 text-xs font-medium text-blue-300 hover:bg-blue-600 hover:text-white"
-                          >
-                            Sesuaikan
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => showHistoryOf(product)}
-                            className="rounded-md bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-slate-700"
-                          >
-                            Riwayat
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
+                          Masuk
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(event) => openModal(product, 'out', event)}
+                          className="rounded-md bg-amber-600/20 px-2.5 py-1 text-xs font-medium text-amber-300 hover:bg-amber-600 hover:text-white"
+                        >
+                          Keluar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(event) =>
+                            openModal(product, 'adjust', event)
+                          }
+                          className="rounded-md bg-blue-600/20 px-2.5 py-1 text-xs font-medium text-blue-300 hover:bg-blue-600 hover:text-white"
+                        >
+                          Sesuaikan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => showHistoryOf(product)}
+                          className="rounded-md bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-300 hover:bg-slate-700"
+                        >
+                          Riwayat
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
@@ -574,7 +577,11 @@ export default function StockManager() {
           </p>
         )}
 
-        <div className="mt-5 overflow-x-auto">
+        <div
+          className={`mt-5 overflow-x-auto transition-opacity ${isLoadingMovements ? 'opacity-60' : ''
+            }`}
+          aria-busy={isLoadingMovements}
+        >
           <table className="w-full text-left text-sm">
             <thead className="border-b border-slate-800 text-xs uppercase text-slate-400">
               <tr>
@@ -588,7 +595,7 @@ export default function StockManager() {
               </tr>
             </thead>
             <tbody>
-              {loadingMovements && (
+              {isLoadingMovements && movements.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-3 py-6 text-center text-slate-400">
                     Memuat...
@@ -596,7 +603,7 @@ export default function StockManager() {
                 </tr>
               )}
 
-              {!loadingMovements && movements.length === 0 && (
+              {!isLoadingMovements && movements.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-3 py-6 text-center text-slate-400">
                     Belum ada riwayat.
@@ -604,34 +611,33 @@ export default function StockManager() {
                 </tr>
               )}
 
-              {!loadingMovements &&
-                movements.map((movement) => (
-                  <tr
-                    key={movement.id}
-                    className="border-b border-slate-800/60 text-slate-200"
-                  >
-                    <td className="px-3 py-3 text-slate-400">
-                      {formatDateTime(movement.created_at)}
-                    </td>
-                    <td className="px-3 py-3">
-                      {movement.product?.name ?? '-'}
-                    </td>
-                    <td className="px-3 py-3">
-                      {MOVEMENT_LABELS[movement.movement_type] ??
-                        movement.movement_type}
-                    </td>
-                    <td className="px-3 py-3 text-right">{movement.quantity}</td>
-                    <td className="px-3 py-3 text-right">
-                      {movement.stock_before} → {movement.stock_after}
-                    </td>
-                    <td className="px-3 py-3 text-slate-400">
-                      {movement.user?.name ?? '-'}
-                    </td>
-                    <td className="px-3 py-3 text-slate-400">
-                      {movement.reason ?? '-'}
-                    </td>
-                  </tr>
-                ))}
+              {movements.map((movement) => (
+                <tr
+                  key={movement.id}
+                  className="border-b border-slate-800/60 text-slate-200"
+                >
+                  <td className="px-3 py-3 text-slate-400">
+                    {formatDateTime(movement.created_at)}
+                  </td>
+                  <td className="px-3 py-3">
+                    {movement.product?.name ?? '-'}
+                  </td>
+                  <td className="px-3 py-3">
+                    {MOVEMENT_LABELS[movement.movement_type] ??
+                      movement.movement_type}
+                  </td>
+                  <td className="px-3 py-3 text-right">{movement.quantity}</td>
+                  <td className="px-3 py-3 text-right">
+                    {movement.stock_before} → {movement.stock_after}
+                  </td>
+                  <td className="px-3 py-3 text-slate-400">
+                    {movement.user?.name ?? '-'}
+                  </td>
+                  <td className="px-3 py-3 text-slate-400">
+                    {movement.reason ?? '-'}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -643,7 +649,7 @@ export default function StockManager() {
           <div className="flex gap-2">
             <button
               type="button"
-              disabled={movementPage <= 1 || loadingMovements}
+              disabled={movementPage <= 1 || isLoadingMovements}
               onClick={() => setMovementPage((previous) => previous - 1)}
               className="rounded-lg bg-slate-800 px-3 py-1.5 text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -652,7 +658,7 @@ export default function StockManager() {
             <button
               type="button"
               disabled={
-                movementPage >= movementMeta.last_page || loadingMovements
+                movementPage >= movementMeta.last_page || isLoadingMovements
               }
               onClick={() => setMovementPage((previous) => previous + 1)}
               className="rounded-lg bg-slate-800 px-3 py-1.5 text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
