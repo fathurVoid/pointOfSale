@@ -1,1 +1,49 @@
 @import "tailwindcss";
+
+@media print {
+  @page {
+    margin: 0;
+    size: auto;
+  }
+
+  body:has(#printable-receipt-area) {
+    margin: 0;
+    padding: 0;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  body:has(#printable-receipt-area) * {
+    visibility: hidden;
+  }
+
+  body:has(#printable-receipt-area) #printable-receipt-area,
+  body:has(#printable-receipt-area) #printable-receipt-area * {
+    visibility: visible !important;
+  }
+
+  #printable-receipt-area {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 99999;
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .receipt-paper-58 {
+    width: 58mm !important;
+    max-width: 58mm !important;
+    padding: 3mm 2.5mm !important;
+    font-size: 10px !important;
+  }
+
+  .receipt-paper-80 {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    padding: 4mm 4mm !important;
+    font-size: 11.5px !important;
+  }
+}

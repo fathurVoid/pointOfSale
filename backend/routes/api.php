@@ -3,8 +3,10 @@
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\ReportController;
 use App\Http\Controllers\Api\TransactionController;
+use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsOwner;
 use Illuminate\Support\Facades\Route;
@@ -29,9 +31,13 @@ Route::middleware([
     EnsureUserIsActive::class,
 ])->group(function () {
     Route::get('/pos/products', [TransactionController::class, 'availableProducts']);
+    Route::get('/pos/store-config', [ReceiptController::class, 'storeConfig']);
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::get('/transactions/{transaction}', [TransactionController::class, 'show']);
     Route::post('/transactions', [TransactionController::class, 'store']);
+
+    Route::get('/transactions/{id}/receipt/pdf', [ReceiptController::class, 'downloadPdf'])
+        ->name('transactions.receipt.pdf');
 
     Route::get('/categories', [CategoryController::class, 'index']);
     Route::get('/categories/{category}', [CategoryController::class, 'show']);
@@ -51,6 +57,10 @@ Route::middleware([
         Route::patch('/products/{product}/toggle-active', [ProductController::class, 'toggleActive']);
         Route::delete('/products/{product}', [ProductController::class, 'destroy']);
     });
+    Route::get('/transactions/{id}/receipt/pdf', [ReceiptController::class, 'downloadPdf'])
+        ->name('transactions.receipt.pdf');
+    Route::get('/transactions/{transaction}/receipt/pdf', [\App\Http\Controllers\Api\ReceiptController::class, 'pdf'])
+    ->name('transactions.receipt.pdf');
 });
 
 // Reporting & dashboard (Person 6)
@@ -63,6 +73,6 @@ Route::middleware(['auth:sanctum', EnsureUserIsActive::class])->group(function (
         Route::get('/sales-by-period', 'salesByPeriod');
         Route::get('/sales-by-cashier', 'salesByCashier');
         Route::get('/stock-summary', 'stockSummary');
-        Route::get('/export/{format}', 'export')->whereIn('format', ['pdf','xlsx','csv']);
+        Route::get('/export/{format}', 'export')->whereIn('format', ['pdf', 'xlsx', 'csv']);
     });
 });
