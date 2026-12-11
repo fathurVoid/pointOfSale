@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import ReceiptModal from "../components/receipts/ReceiptModal";
-import { downloadReceiptPdf } from "../utils/receiptPdf";
+import { downloadReceiptPdf, fetchStoreConfig } from "../utils/receiptPdf";
 
 function formatRupiah(amount) {
   return new Intl.NumberFormat("id-ID", {
@@ -23,6 +23,13 @@ export default function CashierPosPage({
   const [submittingCheckout, setSubmittingCheckout] = useState(false);
   const [lastCompletedTx, setLastCompletedTx] = useState(null);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
+  const [storeConfig, setStoreConfig] = useState(null);
+
+  useEffect(() => {
+    fetchStoreConfig()
+      .then(setStoreConfig)
+      .catch(() => {});
+  }, []);
 
   const categories = useMemo(() => {
     const unique = new Set(products.map((p) => p.category_name));
@@ -137,7 +144,7 @@ export default function CashierPosPage({
 
     setSubmittingCheckout(true);
     try {
-      const responseData = await onCheckoutSuccess({
+      const createdTransaction = await onCheckoutSuccess({
         items: cart.map((item) => ({
           product_id: item.product_id,
           quantity: item.quantity,
@@ -145,15 +152,10 @@ export default function CashierPosPage({
         amount_received: numericReceived,
       });
 
-      const createdTransaction =
-        responseData?.transaction || responseData?.data || responseData;
-
       setLastCompletedTx(createdTransaction);
+      setIsReceiptOpen(true);
       setCart([]);
       setAmountReceived("");
-      if (createdTransaction) {
-        setIsReceiptOpen(true);
-      }
     } catch (err) {
       const validationErrors = err.response?.data?.errors;
       if (validationErrors) {
@@ -459,24 +461,22 @@ export default function CashierPosPage({
 
           {lastCompletedTx && (
             <div className="mt-4 rounded-xl border border-emerald-500/40 bg-emerald-950/30 p-3.5 text-xs text-emerald-200">
-              <div className="flex items-center justify-between gap-2">
-                <p className="font-semibold text-emerald-400">
-                  Transaksi Tersimpan ke Database:{" "}
-                  {lastCompletedTx.transaction_number}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setIsReceiptOpen(true)}
-                  className="rounded border border-emerald-500/50 bg-emerald-900/50 px-2.5 py-1 text-xs font-medium text-emerald-200 hover:bg-emerald-800/60"
-                >
-                  Lihat Struk
-                </button>
-              </div>
+              <p className="font-semibold text-emerald-400">
+                Transaksi Tersimpan ke Database:{" "}
+                {lastCompletedTx.transaction_number}
+              </p>
               <p className="mt-1">
                 Total: {formatRupiah(lastCompletedTx.total_amount)} | Bayar:{" "}
                 {formatRupiah(lastCompletedTx.amount_received)} | Kembalian:{" "}
                 <strong>{formatRupiah(lastCompletedTx.change_amount)}</strong>
               </p>
+              <button
+                type="button"
+                onClick={() => setIsReceiptOpen(true)}
+                className="mt-2.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+              >
+                Lihat / Cetak Struk
+              </button>
             </div>
           )}
         </div>
@@ -486,6 +486,7 @@ export default function CashierPosPage({
         isOpen={isReceiptOpen}
         onClose={() => setIsReceiptOpen(false)}
         transaction={lastCompletedTx}
+        store={storeConfig}
         isReprint={false}
         onDownloadPdf={downloadReceiptPdf}
       />

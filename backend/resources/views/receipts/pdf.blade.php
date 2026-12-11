@@ -1,47 +1,47 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <title>Receipt {{ $receipt['transaction_code'] }}</title>
-    <style>
-        @page {
-            margin: 6pt;
-        }
-        body {
-            font-family: DejaVu Sans Mono, monospace;
-            font-size: {{ $receipt['paper_size'] === '58mm' ? '7.5pt' : '9pt' }};
-            line-height: 1.35;
-            color: #111;
-            margin: 0;
-            padding: 0;
-        }
-        .center { text-align: center; }
-        .right { text-align: right; }
-        .bold { font-weight: bold; }
-        .divider {
-            border-top: 1px dashed #333;
-            margin: 6pt 0;
-        }
-        .status-badge {
-            display: inline-block;
-            border: 1px solid #b91c1c;
-            color: #b91c1c;
-            padding: 1pt 4pt;
-            font-weight: bold;
-            margin-top: 4pt;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        td {
-            vertical-align: top;
-            padding: 1.5pt 0;
-        }
-        .summary-row td {
-            padding: 2pt 0;
-        }
-    </style>
+<meta charset="UTF-8">
+<title>Receipt {{ $receipt['transaction_code'] }}</title>
+<style>
+@page {
+    margin: 6pt;
+}
+body {
+    font-family: DejaVu Sans Mono, monospace;
+    font-size: {{ $receipt['paper_size'] === '58mm' ? '7.5pt' : '9pt' }};
+    line-height: 1.35;
+    color: #111;
+    margin: 0;
+    padding: 0;
+}
+.center { text-align: center; }
+.right { text-align: right; }
+.bold { font-weight: bold; }
+.divider {
+    border-top: 1px dashed #333;
+    margin: 6pt 0;
+}
+.status-badge {
+    display: inline-block;
+    border: 1px solid #b91c1c;
+    color: #b91c1c;
+    padding: 1pt 4pt;
+    font-weight: bold;
+    margin-top: 4pt;
+}
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+td {
+    vertical-align: top;
+    padding: 1.5pt 0;
+}
+.summary-row td {
+    padding: 2pt 0;
+}
+</style>
 </head>
 <body>
     <div class="center">
@@ -96,12 +96,13 @@
             <td class="right">Rp {{ number_format($receipt['paid'], 0, ',', '.') }}</td>
         </tr>
         <tr class="summary-row">
-            <td>Kembali</td>
+            <td>Kembalian</td>
             <td class="right">Rp {{ number_format($receipt['change'], 0, ',', '.') }}</td>
         </tr>
     </table>
 
     <div class="divider"></div>
+
     <div class="center">Terima kasih atas kunjungan Anda</div>
 </body>
 </html>

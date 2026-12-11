@@ -9,6 +9,21 @@ use Illuminate\Http\Request;
 
 class ReceiptController extends Controller
 {
+    /**
+     * Endpoint konfigurasi toko agar preview frontend dan PDF backend
+     * memakai sumber tunggal yang sama (config/pos.php).
+     */
+    public function storeConfig()
+    {
+        return response()->json([
+            'store' => [
+                'name' => config('pos.store.name', config('app.name')),
+                'address' => config('pos.store.address', ''),
+                'phone' => config('pos.store.phone', ''),
+            ],
+        ]);
+    }
+
     public function downloadPdf(Request $request, $id)
     {
         $user = $request->user();
@@ -32,7 +47,7 @@ class ReceiptController extends Controller
             FILTER_VALIDATE_BOOLEAN
         );
 
-$transaction = Transaction::with(['items.product', 'user'])->find($id);
+        $transaction = Transaction::with(['items.product', 'user'])->find($id);
 
         if (! $transaction) {
             return response()->json(['message' => 'Transaction not found.'], 404);
@@ -59,6 +74,9 @@ $transaction = Transaction::with(['items.product', 'user'])->find($id);
             ?? data_get($transaction, 'cashier.name')
             ?? '-';
 
+        // Keputusan desain: tabel transaction_items belum menyimpan kolom snapshot product_name,
+        // sehingga nama produk pada struk mengikuti nama katalog saat ini (product.name)
+        // dengan $item->product_name hanya sebagai fallback jika tersedia.
         $items = $transaction->items->map(function ($item) {
             $productName = $item->product_name
                 ?? data_get($item, 'product.name')
@@ -82,9 +100,7 @@ $transaction = Transaction::with(['items.product', 'user'])->find($id);
             ? (float) $transaction->change_amount
             : (isset($transaction->change) ? (float) $transaction->change : max(0, $paid - $total));
 
-        $transactionDate = $transaction->transaction_date
-            ?? $transaction->created_at;
-
+        $transactionDate = $transaction->transaction_date ?? $transaction->created_at;
         $formattedDate = method_exists($transactionDate, 'format')
             ? $transactionDate->format('Y-m-d H:i:s')
             : (string) $transactionDate;

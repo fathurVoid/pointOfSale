@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import ReceiptModal from "../components/receipts/ReceiptModal";
-import { downloadReceiptPdf } from "../utils/receiptPdf";
+import { downloadReceiptPdf, fetchStoreConfig } from "../utils/receiptPdf";
 
 function formatRupiah(amount) {
   return new Intl.NumberFormat("id-ID", {
@@ -28,6 +28,13 @@ export default function TransactionHistoryPage({
   const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [receiptTransaction, setReceiptTransaction] = useState(null);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
+  const [storeConfig, setStoreConfig] = useState(null);
+
+  useEffect(() => {
+    fetchStoreConfig()
+      .then(setStoreConfig)
+      .catch(() => {});
+  }, []);
   const isInitialMount = useRef(true);
 
   const isOwner = currentUser?.role === "owner";
@@ -53,12 +60,6 @@ export default function TransactionHistoryPage({
     return () => clearTimeout(timer);
   }, [searchNumber, dateFilter, cashierFilter, isOwner, onFilterChange]);
 
-  function handleResetFilters() {
-    setSearchNumber("");
-    setDateFilter("");
-    setCashierFilter("");
-  }
-
   function handleOpenReprint(tx) {
     setReceiptTransaction(tx);
     setIsReceiptOpen(true);
@@ -67,6 +68,12 @@ export default function TransactionHistoryPage({
   function handleCloseReceipt() {
     setIsReceiptOpen(false);
     setReceiptTransaction(null);
+  }
+
+  function handleResetFilters() {
+    setSearchNumber("");
+    setDateFilter("");
+    setCashierFilter("");
   }
 
   const hasActiveFilters =
@@ -192,23 +199,21 @@ export default function TransactionHistoryPage({
                         {tx.transaction_status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedTransaction(tx)}
-                          className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
-                        >
-                          Detail Item
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleOpenReprint(tx)}
-                          className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-500"
-                        >
-                          Cetak Struk
-                        </button>
-                      </div>
+                    <td className="px-4 py-3 text-right space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenReprint(tx)}
+                        className="rounded-lg border border-emerald-700/60 bg-emerald-950/40 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-900/50"
+                      >
+                        Cetak Ulang
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTransaction(tx)}
+                        className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                      >
+                        Detail Item
+                      </button>
                     </td>
                   </tr>
                 ))
@@ -314,11 +319,11 @@ export default function TransactionHistoryPage({
         </div>
       )}
 
-      {/* Modal Struk / Cetak Ulang */}
       <ReceiptModal
         isOpen={isReceiptOpen}
         onClose={handleCloseReceipt}
         transaction={receiptTransaction}
+        store={storeConfig}
         isReprint={true}
         onDownloadPdf={downloadReceiptPdf}
       />

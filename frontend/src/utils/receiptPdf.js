@@ -23,6 +23,11 @@ async function extractBlobErrorMessage(err) {
   return err?.message || "Gagal mengunduh PDF struk.";
 }
 
+export async function fetchStoreConfig() {
+  const response = await api.get("/api/pos/store-config");
+  return response?.data?.store ?? null;
+}
+
 export async function downloadReceiptPdf(
   transaction,
   paperSize = "80mm",
@@ -37,7 +42,7 @@ export async function downloadReceiptPdf(
 
   try {
     const response = await api.get(
-      `/transactions/${transaction.id}/receipt/pdf`,
+      `/api/transactions/${transaction.id}/receipt/pdf`,
       {
         params: {
           paper_size: size,
@@ -56,11 +61,9 @@ export async function downloadReceiptPdf(
     const link = document.createElement("a");
     link.href = blobUrl;
     link.download = `struk-${code}-${size}.pdf`;
-
     document.body.appendChild(link);
     link.click();
     link.remove();
-
     window.URL.revokeObjectURL(blobUrl);
   } catch (err) {
     throw new Error(await extractBlobErrorMessage(err));

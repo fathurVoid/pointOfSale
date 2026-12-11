@@ -32,16 +32,20 @@ export default function ThermalReceipt({
     transaction.transaction_number ||
     transaction.invoice_number ||
     `TRX-${transaction.id}`;
+
   const dateLabel =
     transaction.created_at || transaction.transaction_date || "";
+
   const cashierName =
     transaction.cashier_name ||
     transaction.cashier?.name ||
     transaction.user?.name ||
     "-";
+
   const status = String(
     transaction.status || transaction.transaction_status || "completed",
   ).toLowerCase();
+
   const items = Array.isArray(transaction.items) ? transaction.items : [];
 
   const total = Number(
@@ -58,6 +62,7 @@ export default function ThermalReceipt({
         0,
       ),
   );
+
   const paid = Number(
     transaction.paid_amount ??
       transaction.cash_received ??
@@ -65,6 +70,7 @@ export default function ThermalReceipt({
       transaction.amount_received ??
       0,
   );
+
   const change = Number(
     transaction.change_amount ??
       transaction.change ??
@@ -162,7 +168,7 @@ export default function ThermalReceipt({
           <span>Rp {formatCurrency(paid)}</span>
         </div>
         <div className="flex justify-between">
-          <span>Kembali</span>
+          <span>Kembalian</span>
           <span>Rp {formatCurrency(change)}</span>
         </div>
       </div>

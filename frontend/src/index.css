@@ -6,7 +6,7 @@
     size: auto;
   }
 
-  body {
+  body:has(#printable-receipt-area) {
     margin: 0;
     padding: 0;
     background: #ffffff !important;
@@ -14,19 +14,20 @@
     print-color-adjust: exact;
   }
 
-  body * {
+  body:has(#printable-receipt-area) * {
     visibility: hidden;
   }
 
-  #printable-receipt-area,
-  #printable-receipt-area * {
-    visibility: visible;
+  body:has(#printable-receipt-area) #printable-receipt-area,
+  body:has(#printable-receipt-area) #printable-receipt-area * {
+    visibility: visible !important;
   }
 
   #printable-receipt-area {
-    position: absolute;
+    position: fixed;
     left: 0;
     top: 0;
+    z-index: 99999;
     margin: 0 !important;
     box-shadow: none !important;
     border: none !important;

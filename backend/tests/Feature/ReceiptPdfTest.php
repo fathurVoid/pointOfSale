@@ -14,7 +14,7 @@ class ReceiptPdfTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function createSampleTransaction(User $cashier, string $status = 'completed'): Transaction
+    private function createSampleTransaction(User $cashier, string $status = 'completed'): array
     {
         $category = Category::create([
             'name' => 'Minuman ' . uniqid(),
@@ -53,13 +53,20 @@ class ReceiptPdfTest extends TestCase
             'subtotal' => 36000,
         ]);
 
-        return $transaction->load('items.product', 'user');
+        return [$transaction->load('items.product', 'user'), $product];
     }
+
+    private function extractTextFromPdf(string $pdfBinary): string
+{
+    return (new \Smalot\PdfParser\Parser())
+        ->parseContent($pdfBinary)
+        ->getText();
+}
 
     public function test_guest_cannot_access_receipt_pdf(): void
     {
         $cashier = User::factory()->create(['role' => 'cashier', 'is_active' => true]);
-        $tx = $this->createSampleTransaction($cashier);
+        [$tx] = $this->createSampleTransaction($cashier);
 
         $this->getJson("/api/transactions/{$tx->id}/receipt/pdf")
             ->assertStatus(401);
@@ -68,7 +75,7 @@ class ReceiptPdfTest extends TestCase
     public function test_inactive_user_cannot_access_receipt_pdf(): void
     {
         $inactiveCashier = User::factory()->create(['role' => 'cashier', 'is_active' => false]);
-        $tx = $this->createSampleTransaction($inactiveCashier);
+        [$tx] = $this->createSampleTransaction($inactiveCashier);
 
         $this->actingAs($inactiveCashier);
 
@@ -80,7 +87,7 @@ class ReceiptPdfTest extends TestCase
     {
         $cashierA = User::factory()->create(['role' => 'cashier', 'is_active' => true]);
         $cashierB = User::factory()->create(['role' => 'cashier', 'is_active' => true]);
-        $tx = $this->createSampleTransaction($cashierA);
+        [$tx] = $this->createSampleTransaction($cashierA);
 
         $this->actingAs($cashierB);
 
@@ -88,11 +95,21 @@ class ReceiptPdfTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_owner_and_own_cashier_can_download_valid_pdf_for_58mm_and_80mm(): void
+    public function test_owner_and_own_cashier_can_download_valid_pdf_with_expected_content(): void
     {
-        $cashier = User::factory()->create(['role' => 'cashier', 'is_active' => true]);
+        config([
+            'pos.store.name' => 'Kopi Nusantara POS',
+            'pos.store.address' => 'Jl. Braga No. 10, Bandung',
+            'pos.store.phone' => '081234567890',
+        ]);
+
+        $cashier = User::factory()->create([
+            'name' => 'Budi Kasir',
+            'role' => 'cashier',
+            'is_active' => true,
+        ]);
         $owner = User::factory()->create(['role' => 'owner', 'is_active' => true]);
-        $tx = $this->createSampleTransaction($cashier);
+        [$tx] = $this->createSampleTransaction($cashier);
 
         $this->actingAs($cashier);
 
@@ -100,24 +117,69 @@ class ReceiptPdfTest extends TestCase
             $response = $this->getJson("/api/transactions/{$tx->id}/receipt/pdf?paper_size={$size}&reprint=1");
             $response->assertOk();
             $this->assertStringContainsString('application/pdf', (string) $response->headers->get('content-type'));
-            $this->assertStringStartsWith('%PDF-', $response->getContent());
+
+            $pdfBinary = $response->getContent();
+            $this->assertStringStartsWith('%PDF-', $pdfBinary);
+
+            $pdfText = $this->extractTextFromPdf($pdfBinary);
+            $this->assertStringContainsString('Kopi Nusantara POS', $pdfText);
+            $this->assertStringContainsString('Budi Kasir', $pdfText);
+            $this->assertStringContainsString('Kopi Susu Gula Aren', $pdfText);
+            $this->assertStringContainsString('36.000', $pdfText);
+            $this->assertStringContainsString('CETAK ULANG', $pdfText);
         }
 
         $this->actingAs($owner);
-
         $ownerResponse = $this->getJson("/api/transactions/{$tx->id}/receipt/pdf?paper_size=80mm");
         $ownerResponse->assertOk();
         $this->assertStringStartsWith('%PDF-', $ownerResponse->getContent());
     }
 
+    public function test_receipt_generation_does_not_mutate_transaction_or_product_stock(): void
+ {
+     $cashier = User::factory()->create(['role' => 'cashier', 'is_active' => true]);
+     [$tx, $product] = $this->createSampleTransaction($cashier);
+
+     $initialStock = $product->stock_quantity;
+     $initialTotal = (float) $tx->total_amount;
+     $initialStatus = $tx->transaction_status;
+
+     $this->actingAs($cashier);
+     $response = $this->getJson("/api/transactions/{$tx->id}/receipt/pdf?paper_size=80mm");
+     $response->assertOk();
+
+     $pdfText = $this->extractTextFromPdf($response->getContent());
+     $this->assertStringContainsString('Kopi Susu Gula Aren', $pdfText);
+
+     $product->refresh();
+     $tx->refresh();
+
+     $this->assertSame($initialStock, $product->stock_quantity);
+     $this->assertSame($initialTotal, (float) $tx->total_amount);
+     $this->assertSame($initialStatus, $tx->transaction_status);
+ }
+
     public function test_invalid_paper_size_returns_validation_error(): void
     {
         $cashier = User::factory()->create(['role' => 'cashier', 'is_active' => true]);
-        $tx = $this->createSampleTransaction($cashier);
+        [$tx] = $this->createSampleTransaction($cashier);
 
         $this->actingAs($cashier);
 
         $this->getJson("/api/transactions/{$tx->id}/receipt/pdf?paper_size=a4")
             ->assertStatus(422);
+    }
+
+    public function test_cancelled_transaction_pdf_displays_cancelled_status(): void
+    {
+        $cashier = User::factory()->create(['role' => 'cashier', 'is_active' => true]);
+        [$tx] = $this->createSampleTransaction($cashier, 'cancelled');
+
+        $this->actingAs($cashier);
+        $response = $this->getJson("/api/transactions/{$tx->id}/receipt/pdf?paper_size=80mm");
+        $response->assertOk();
+
+        $pdfText = $this->extractTextFromPdf($response->getContent());
+        $this->assertStringContainsString('CANCELLED', $pdfText);
     }
 }
