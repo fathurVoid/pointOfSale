@@ -47,7 +47,7 @@ describe("ReceiptIntegration", () => {
     expect(screen.getByText(/Budi Kasir/i)).toBeInTheDocument();
     expect(screen.getByText(/POS Store Pusat/i)).toBeInTheDocument();
     expect(screen.getByText(/Kopi Susu Gula Aren/i)).toBeInTheDocument();
-    expect(screen.getByText(/Cetak Ulang/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Cetak Ulang Struk$/i)).toBeInTheDocument();
     expect(screen.getByText(/\*\*\* CETAK ULANG \*\*\*/i)).toBeInTheDocument();
   });
 

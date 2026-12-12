@@ -6,6 +6,7 @@ import StockManager from "./components/StockManager";
 import ReportingPage from "./pages/ReportingPage";
 import CashierPosPage from "./pages/CashierPosPage";
 import TransactionHistoryPage from "./pages/TransactionHistoryPage";
+import OwnerCancellationApprovalPage from "./pages/OwnerCancellationApprovalPage";
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -285,6 +286,19 @@ export default function App() {
               >
                 Riwayat Transaksi
               </button>
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("cancellations")}
+                  className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                    activeTab === "cancellations"
+                      ? "bg-blue-600 text-white"
+                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                  }`}
+                >
+                  Pembatalan
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveTab("products")}
@@ -299,11 +313,11 @@ export default function App() {
               {isOwner && (
                 <button
                   type="button"
-                  onClick={() => setActiveTab('stock')}
+                  onClick={() => setActiveTab("stock")}
                   className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                    activeTab === 'stock'
-                      ? 'bg-blue-600 text-white'
-                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    activeTab === "stock"
+                      ? "bg-blue-600 text-white"
+                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
                   }`}
                 >
                   Stok
@@ -372,7 +386,12 @@ export default function App() {
               onFilterChange={handleFilterChange}
               onPageChange={handlePageChange}
               currentUser={user}
+              onCancellationRequested={fetchPosData}
             />
+          )}
+
+          {activeTab === "cancellations" && isOwner && (
+            <OwnerCancellationApprovalPage onProcessed={fetchPosData} />
           )}
 
           {activeTab === "products" && (
