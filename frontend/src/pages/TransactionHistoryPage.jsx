@@ -1,62 +1,85 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from "react";
+import ReceiptModal from "../components/receipts/ReceiptModal";
+import { downloadReceiptPdf, fetchStoreConfig } from "../utils/receiptPdf";
 
 function formatRupiah(amount) {
-  return new Intl.NumberFormat('id-ID', {
-    style: 'currency',
-    currency: 'IDR',
+  return new Intl.NumberFormat("id-ID", {
+    style: "currency",
+    currency: "IDR",
     minimumFractionDigits: 0,
-  }).format(amount)
+  }).format(amount);
 }
 
 export default function TransactionHistoryPage({
   transactions,
   cashiers = [],
-  filters = { search: '', date: '', cashier_id: '' },
+  filters = { search: "", date: "", cashier_id: "" },
   meta = { current_page: 1, last_page: 1, total: transactions.length },
   loading = false,
   onFilterChange,
   onPageChange,
   currentUser,
 }) {
-  const [searchNumber, setSearchNumber] = useState(filters.search ?? '')
-  const [dateFilter, setDateFilter] = useState(filters.date ?? '')
+  const [searchNumber, setSearchNumber] = useState(filters.search ?? "");
+  const [dateFilter, setDateFilter] = useState(filters.date ?? "");
   const [cashierFilter, setCashierFilter] = useState(
-    filters.cashier_id ? String(filters.cashier_id) : '',
-  )
-  const [selectedTransaction, setSelectedTransaction] = useState(null)
-  const isInitialMount = useRef(true)
+    filters.cashier_id ? String(filters.cashier_id) : "",
+  );
+  const [selectedTransaction, setSelectedTransaction] = useState(null);
+  const [receiptTransaction, setReceiptTransaction] = useState(null);
+  const [isReceiptOpen, setIsReceiptOpen] = useState(false);
+  const [storeConfig, setStoreConfig] = useState(null);
 
-  const isOwner = currentUser?.role === 'owner'
+  useEffect(() => {
+    fetchStoreConfig()
+      .then(setStoreConfig)
+      .catch(() => {});
+  }, []);
+  const isInitialMount = useRef(true);
+
+  const isOwner = currentUser?.role === "owner";
 
   useEffect(() => {
     if (isInitialMount.current) {
-      isInitialMount.current = false
-      return
+      isInitialMount.current = false;
+      return;
     }
 
     if (!onFilterChange) {
-      return
+      return;
     }
 
     const timer = setTimeout(() => {
       onFilterChange({
         search: searchNumber,
         date: dateFilter,
-        cashier_id: isOwner ? cashierFilter : '',
-      })
-    }, 300)
+        cashier_id: isOwner ? cashierFilter : "",
+      });
+    }, 300);
 
-    return () => clearTimeout(timer)
-  }, [searchNumber, dateFilter, cashierFilter, isOwner, onFilterChange])
+    return () => clearTimeout(timer);
+  }, [searchNumber, dateFilter, cashierFilter, isOwner, onFilterChange]);
+
+  function handleOpenReprint(tx) {
+    setReceiptTransaction(tx);
+    setIsReceiptOpen(true);
+  }
+
+  function handleCloseReceipt() {
+    setIsReceiptOpen(false);
+    setReceiptTransaction(null);
+  }
 
   function handleResetFilters() {
-    setSearchNumber('')
-    setDateFilter('')
-    setCashierFilter('')
+    setSearchNumber("");
+    setDateFilter("");
+    setCashierFilter("");
   }
 
   const hasActiveFilters =
-    searchNumber !== '' || dateFilter !== '' || (isOwner && cashierFilter !== '')
+    searchNumber !== "" ||
+    dateFilter !== "" ||
+    (isOwner && cashierFilter !== "");
 
   return (
     <div className="space-y-4">
@@ -68,8 +91,8 @@ export default function TransactionHistoryPage({
             </h2>
             <p className="text-xs text-slate-400">
               {isOwner
-                ? 'Menampilkan seluruh riwayat transaksi toko.'
-                : 'Menampilkan riwayat transaksi yang Anda proses.'}
+                ? "Menampilkan seluruh riwayat transaksi toko."
+                : "Menampilkan riwayat transaksi yang Anda proses."}
             </p>
           </div>
 
@@ -80,7 +103,7 @@ export default function TransactionHistoryPage({
 
         <div
           className={`mt-4 grid grid-cols-1 gap-3 ${
-            isOwner ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+            isOwner ? "sm:grid-cols-4" : "sm:grid-cols-3"
           }`}
         >
           <input
@@ -176,7 +199,14 @@ export default function TransactionHistoryPage({
                         {tx.transaction_status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-right space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenReprint(tx)}
+                        className="rounded-lg border border-emerald-700/60 bg-emerald-950/40 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-900/50"
+                      >
+                        Cetak Ulang
+                      </button>
                       <button
                         type="button"
                         onClick={() => setSelectedTransaction(tx)}
@@ -233,7 +263,7 @@ export default function TransactionHistoryPage({
                   Detail Transaksi
                 </h3>
                 <p className="text-xs text-slate-400">
-                  Kasir: {selectedTransaction.cashier_name} •{' '}
+                  Kasir: {selectedTransaction.cashier_name} •{" "}
                   {selectedTransaction.transaction_date}
                 </p>
               </div>
@@ -288,6 +318,15 @@ export default function TransactionHistoryPage({
           </div>
         </div>
       )}
+
+      <ReceiptModal
+        isOpen={isReceiptOpen}
+        onClose={handleCloseReceipt}
+        transaction={receiptTransaction}
+        store={storeConfig}
+        isReprint={true}
+        onDownloadPdf={downloadReceiptPdf}
+      />
     </div>
-  )
+  );
 }
