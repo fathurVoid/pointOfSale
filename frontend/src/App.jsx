@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import api from './lib/api'
 import CategoryManager from './components/CategoryManager'
 import ProductManager from './components/ProductManager'
+import StockManager from './components/StockManager'
 import ReportingPage from './pages/ReportingPage'
 import CashierPosPage from './pages/CashierPosPage'
 import TransactionHistoryPage from './pages/TransactionHistoryPage'
@@ -295,6 +296,19 @@ export default function App() {
               >
                 Produk
               </button>
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('stock')}
+                  className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                    activeTab === 'stock'
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                  }`}
+                >
+                  Stok
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveTab('categories')}
@@ -367,6 +381,8 @@ export default function App() {
               categoriesRefreshKey={categoriesRefreshKey}
             />
           )}
+
+          {activeTab === 'stock' && isOwner && <StockManager />}
 
           {activeTab === 'categories' && (
             <CategoryManager

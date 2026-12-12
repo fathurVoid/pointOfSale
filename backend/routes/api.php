@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ReportController;
+use App\Http\Controllers\Api\StockController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\EnsureUserIsOwner;
@@ -49,6 +50,10 @@ Route::middleware([
         Route::put('/products/{product}', [ProductController::class, 'update']);
         Route::patch('/products/{product}', [ProductController::class, 'update']);
         Route::patch('/products/{product}/toggle-active', [ProductController::class, 'toggleActive']);
+        Route::get('/stock-movements', [StockController::class, 'index']);
+        Route::post('/products/{product}/stock-in', [StockController::class, 'stockIn']);
+        Route::post('/products/{product}/stock-out', [StockController::class, 'stockOut']);
+        Route::post('/products/{product}/stock-adjustment', [StockController::class, 'adjust']);
         Route::delete('/products/{product}', [ProductController::class, 'destroy']);
     });
 });
