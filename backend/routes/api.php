@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CancellationRequestController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ReceiptController;
@@ -39,6 +40,9 @@ Route::middleware([
     Route::get('/transactions/{id}/receipt/pdf', [ReceiptController::class, 'downloadPdf'])
         ->name('transactions.receipt.pdf');
 
+    Route::get('/cancellation-requests', [CancellationRequestController::class, 'index']);
+    Route::post('/transactions/{transaction}/cancellation-requests', [CancellationRequestController::class, 'store']);
+
     Route::get('/categories', [CategoryController::class, 'index']);
     Route::get('/categories/{category}', [CategoryController::class, 'show']);
 
@@ -60,6 +64,9 @@ Route::middleware([
         Route::post('/products/{product}/stock-out', [StockController::class, 'stockOut']);
         Route::post('/products/{product}/stock-adjustment', [StockController::class, 'adjust']);
         Route::delete('/products/{product}', [ProductController::class, 'destroy']);
+
+        Route::post('/cancellation-requests/{cancellationRequest}/approve', [CancellationRequestController::class, 'approve']);
+        Route::post('/cancellation-requests/{cancellationRequest}/reject', [CancellationRequestController::class, 'reject']);
     });
 });
 

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import ReceiptModal from "../components/receipts/ReceiptModal";
 import { downloadReceiptPdf, fetchStoreConfig } from "../utils/receiptPdf";
+import api from "../lib/api";
+import RequestCancellationModal from "../components/cancellations/RequestCancellationModal";
 
 function formatRupiah(amount) {
   return new Intl.NumberFormat("id-ID", {
@@ -9,6 +11,9 @@ function formatRupiah(amount) {
     minimumFractionDigits: 0,
   }).format(amount);
 }
+
+const CANCELLATION_SUCCESS_MESSAGE =
+  "Permintaan pembatalan berhasil diajukan. Menunggu persetujuan Owner; transaksi belum dibatalkan.";
 
 export default function TransactionHistoryPage({
   transactions,
@@ -19,6 +24,7 @@ export default function TransactionHistoryPage({
   onFilterChange,
   onPageChange,
   currentUser,
+  onCancellationRequested,
 }) {
   const [searchNumber, setSearchNumber] = useState(filters.search ?? "");
   const [dateFilter, setDateFilter] = useState(filters.date ?? "");
@@ -29,12 +35,36 @@ export default function TransactionHistoryPage({
   const [receiptTransaction, setReceiptTransaction] = useState(null);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [storeConfig, setStoreConfig] = useState(null);
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [submittingCancel, setSubmittingCancel] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+  const [cancelSuccess, setCancelSuccess] = useState("");
+  const [cancellationByTx, setCancellationByTx] = useState({});
+
+  const loadCancellationRequests = async () => {
+    try {
+      const res = await api.get("/api/cancellation-requests", {
+        params: { per_page: 100 },
+      });
+      const rows = res.data?.data ?? [];
+      const map = {};
+      for (const req of rows) {
+        if (req?.transaction_id && !map[req.transaction_id]) {
+          map[req.transaction_id] = req;
+        }
+      }
+      setCancellationByTx(map);
+    } catch {
+      // Abaikan jika gagal memuat status pembatalan
+    }
+  };
 
   useEffect(() => {
     fetchStoreConfig()
       .then(setStoreConfig)
       .catch(() => {});
-  }, []);
+    loadCancellationRequests();
+  }, [transactions]);
   const isInitialMount = useRef(true);
 
   const isOwner = currentUser?.role === "owner";
@@ -70,6 +100,33 @@ export default function TransactionHistoryPage({
     setReceiptTransaction(null);
   }
 
+  async function handleSubmitCancellation({ transactionId, reason }) {
+    setSubmittingCancel(true);
+    setCancelError("");
+    setCancelSuccess("");
+    try {
+      await api.post(
+        `/api/transactions/${transactionId}/cancellation-requests`,
+        { reason },
+      );
+      setCancelSuccess(CANCELLATION_SUCCESS_MESSAGE);
+      setCancelTarget(null);
+      await loadCancellationRequests();
+      if (onCancellationRequested) {
+        await onCancellationRequested();
+      }
+    } catch (err) {
+      const msg =
+        err.response?.data?.errors?.transaction?.[0] ||
+        err.response?.data?.errors?.reason?.[0] ||
+        err.response?.data?.message ||
+        "Gagal mengajukan pembatalan transaksi.";
+      setCancelError(msg);
+    } finally {
+      setSubmittingCancel(false);
+    }
+  }
+
   function handleResetFilters() {
     setSearchNumber("");
     setDateFilter("");
@@ -100,6 +157,23 @@ export default function TransactionHistoryPage({
             Total: {meta.total ?? transactions.length} transaksi
           </span>
         </div>
+
+        {cancelSuccess && (
+          <div
+            role="status"
+            className="mt-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-300"
+          >
+            <p>{cancelSuccess}</p>
+            <button
+              type="button"
+              onClick={() => setCancelSuccess("")}
+              aria-label="Tutup notifikasi pembatalan"
+              className="rounded px-2 text-xs font-medium text-emerald-300 hover:bg-emerald-900/60"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
 
         <div
           className={`mt-4 grid grid-cols-1 gap-3 ${
@@ -157,6 +231,7 @@ export default function TransactionHistoryPage({
                 <th className="px-4 py-3">Kasir</th>
                 <th className="px-4 py-3">Total</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Pembatalan</th>
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
@@ -195,11 +270,35 @@ export default function TransactionHistoryPage({
                       {formatRupiah(tx.total_amount)}
                     </td>
                     <td className="px-4 py-3">
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-400">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          tx.transaction_status === "cancelled"
+                            ? "bg-rose-500/15 text-rose-400"
+                            : "bg-emerald-500/15 text-emerald-400"
+                        }`}
+                      >
                         {tx.transaction_status}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right space-x-2">
+                    <td className="px-4 py-3">
+                      {cancellationByTx[tx.id] ? (
+                        <span
+                          title={cancellationByTx[tx.id].reason}
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
+                            cancellationByTx[tx.id].status === "pending"
+                              ? "bg-amber-500/15 text-amber-300"
+                              : cancellationByTx[tx.id].status === "approved"
+                                ? "bg-emerald-500/15 text-emerald-300"
+                                : "bg-rose-500/15 text-rose-300"
+                          }`}
+                        >
+                          {cancellationByTx[tx.id].status}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-500">-</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => handleOpenReprint(tx)}
@@ -207,6 +306,20 @@ export default function TransactionHistoryPage({
                       >
                         Cetak Ulang
                       </button>
+                      {tx.transaction_status !== "cancelled" &&
+                        cancellationByTx[tx.id]?.status !== "pending" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancelError("");
+                              setCancelSuccess("");
+                              setCancelTarget(tx);
+                            }}
+                            className="rounded-lg border border-rose-700/60 bg-rose-950/40 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-900/50"
+                          >
+                            Ajukan Batal
+                          </button>
+                        )}
                       <button
                         type="button"
                         onClick={() => setSelectedTransaction(tx)}
@@ -318,6 +431,15 @@ export default function TransactionHistoryPage({
           </div>
         </div>
       )}
+
+      <RequestCancellationModal
+        isOpen={Boolean(cancelTarget)}
+        onClose={() => setCancelTarget(null)}
+        transaction={cancelTarget}
+        onSubmit={handleSubmitCancellation}
+        isSubmitting={submittingCancel}
+        serverError={cancelError}
+      />
 
       <ReceiptModal
         isOpen={isReceiptOpen}
