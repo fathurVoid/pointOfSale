@@ -1,5 +1,12 @@
 {
 	auto_https off
+
+	servers {
+		# Hanya kontainer cloudflared (alamat tetap) yang dipercaya mengirim X-Forwarded-*.
+		# Tanpa tunnel (uji lokal) nilai ini tidak cocok dengan siapa pun, sehingga Caddy
+		# menulis X-Forwarded-Proto sesuai koneksi sebenarnya (http).
+		trusted_proxies static {$CLOUDFLARED_IPV4:127.0.0.1}
+	}
 }
 
 :80 {
@@ -7,9 +14,7 @@
 
 	@backend path /api/* /sanctum/* /up
 	handle @backend {
-		reverse_proxy api:8000 {
-			header_up X-Forwarded-Proto https
-		}
+		reverse_proxy api:8000
 	}
 
 	handle {

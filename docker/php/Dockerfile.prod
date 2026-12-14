@@ -27,7 +27,11 @@ RUN composer install --no-dev --no-interaction --prefer-dist --no-progress --no-
 COPY backend/ ./
 RUN rm -f bootstrap/cache/*.php \
     && composer dump-autoload --optimize --no-dev --no-interaction --no-scripts \
-    && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs bootstrap/cache \
+    && php artisan package:discover --ansi \
+    && test -s bootstrap/cache/packages.php \
+    && test -s bootstrap/cache/services.php \
+    && ! grep -qi pail bootstrap/cache/packages.php \
+    && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views storage/logs \
     && chmod -R 775 storage bootstrap/cache
 
 ENTRYPOINT ["entrypoint.prod.sh"]
