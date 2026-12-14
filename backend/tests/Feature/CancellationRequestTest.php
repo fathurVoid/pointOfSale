@@ -256,4 +256,17 @@ class CancellationRequestTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data');
     }
+
+    public function test_whitespace_padded_short_reason_is_rejected_after_trimming(): void
+    {
+        $cashier = $this->createUser('cashier');
+        [$transaction] = $this->createCompletedTransaction($cashier);
+
+        $this->actingAs($cashier)
+            ->postJson("/api/transactions/{$transaction->id}/cancellation-requests", [
+                'reason' => '    x',
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['reason']);
+    }
 }

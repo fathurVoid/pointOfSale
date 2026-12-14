@@ -36,12 +36,32 @@ export default function TransactionHistoryPage({
   const [submittingCancel, setSubmittingCancel] = useState(false);
   const [cancelError, setCancelError] = useState("");
   const [cancelSuccess, setCancelSuccess] = useState("");
+  const [cancellationByTx, setCancellationByTx] = useState({});
+
+  const loadCancellationRequests = async () => {
+    try {
+      const res = await api.get("/api/cancellation-requests", {
+        params: { per_page: 100 },
+      });
+      const rows = res.data?.data ?? [];
+      const map = {};
+      for (const req of rows) {
+        if (req?.transaction_id && !map[req.transaction_id]) {
+          map[req.transaction_id] = req;
+        }
+      }
+      setCancellationByTx(map);
+    } catch {
+      // Abaikan jika gagal memuat status pembatalan
+    }
+  };
 
   useEffect(() => {
     fetchStoreConfig()
       .then(setStoreConfig)
       .catch(() => {});
-  }, []);
+    loadCancellationRequests();
+  }, [transactions]);
   const isInitialMount = useRef(true);
 
   const isOwner = currentUser?.role === "owner";
@@ -90,6 +110,7 @@ export default function TransactionHistoryPage({
         res.data?.message || "Permintaan pembatalan berhasil diajukan.",
       );
       setCancelTarget(null);
+      await loadCancellationRequests();
       if (onCancellationRequested) {
         await onCancellationRequested();
       }
@@ -192,6 +213,7 @@ export default function TransactionHistoryPage({
                 <th className="px-4 py-3">Kasir</th>
                 <th className="px-4 py-3">Total</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Pembatalan</th>
                 <th className="px-4 py-3 text-right">Aksi</th>
               </tr>
             </thead>
@@ -240,6 +262,24 @@ export default function TransactionHistoryPage({
                         {tx.transaction_status}
                       </span>
                     </td>
+                    <td className="px-4 py-3">
+                      {cancellationByTx[tx.id] ? (
+                        <span
+                          title={cancellationByTx[tx.id].reason}
+                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${
+                            cancellationByTx[tx.id].status === "pending"
+                              ? "bg-amber-500/15 text-amber-300"
+                              : cancellationByTx[tx.id].status === "approved"
+                                ? "bg-emerald-500/15 text-emerald-300"
+                                : "bg-rose-500/15 text-rose-300"
+                          }`}
+                        >
+                          {cancellationByTx[tx.id].status}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-500">-</span>
+                      )}
+                    </td>
                     <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
                       <button
                         type="button"
@@ -248,19 +288,20 @@ export default function TransactionHistoryPage({
                       >
                         Cetak Ulang
                       </button>
-                      {tx.transaction_status !== "cancelled" && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCancelError("");
-                            setCancelSuccess("");
-                            setCancelTarget(tx);
-                          }}
-                          className="rounded-lg border border-rose-700/60 bg-rose-950/40 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-900/50"
-                        >
-                          Ajukan Batal
-                        </button>
-                      )}
+                      {tx.transaction_status !== "cancelled" &&
+                        cancellationByTx[tx.id]?.status !== "pending" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancelError("");
+                              setCancelSuccess("");
+                              setCancelTarget(tx);
+                            }}
+                            className="rounded-lg border border-rose-700/60 bg-rose-950/40 px-3 py-1.5 text-xs font-medium text-rose-300 hover:bg-rose-900/50"
+                          >
+                            Ajukan Batal
+                          </button>
+                        )}
                       <button
                         type="button"
                         onClick={() => setSelectedTransaction(tx)}

@@ -18,18 +18,39 @@ function formatRupiah(amount) {
 export default function OwnerCancellationApprovalPage({ onProcessed }) {
   const [requests, setRequests] = useState([]);
   const [statusFilter, setStatusFilter] = useState("pending");
+  const [page, setPage] = useState(1);
+  const [meta, setMeta] = useState({ current_page: 1, last_page: 1, total: 0 });
   const [loading, setLoading] = useState(true);
   const [processingId, setProcessingId] = useState(null);
   const [feedback, setFeedback] = useState({ type: "", message: "" });
   const [confirmAction, setConfirmAction] = useState(null);
 
   const fetchRequests = useCallback(
-    async (filter = statusFilter) => {
+    async (filter = statusFilter, targetPage = page) => {
       setLoading(true);
       try {
-        const params = filter !== "all" ? { status: filter } : {};
+        const params = { page: targetPage };
+        if (filter !== "all") {
+          params.status = filter;
+        }
         const res = await api.get("/api/cancellation-requests", { params });
-        setRequests(res.data?.data ?? []);
+        const payload = res.data ?? {};
+        const rows = payload.data ?? [];
+
+        setRequests(rows);
+        setMeta({
+          current_page: payload.current_page ?? targetPage,
+          last_page: payload.last_page ?? 1,
+          total: payload.total ?? rows.length,
+        });
+
+        if (
+          rows.length === 0 &&
+          targetPage > 1 &&
+          (payload.last_page ?? 1) < targetPage
+        ) {
+          setPage(payload.last_page ?? 1);
+        }
       } catch (err) {
         setFeedback({
           type: "error",
@@ -41,12 +62,17 @@ export default function OwnerCancellationApprovalPage({ onProcessed }) {
         setLoading(false);
       }
     },
-    [statusFilter],
+    [statusFilter, page],
   );
 
   useEffect(() => {
-    fetchRequests(statusFilter);
-  }, [fetchRequests, statusFilter]);
+    fetchRequests(statusFilter, page);
+  }, [fetchRequests, statusFilter, page]);
+
+  const handleFilterChange = (nextFilter) => {
+    setStatusFilter(nextFilter);
+    setPage(1);
+  };
 
   const handleConfirm = async () => {
     if (!confirmAction) return;
@@ -70,7 +96,7 @@ export default function OwnerCancellationApprovalPage({ onProcessed }) {
             : "Permintaan pembatalan ditolak."),
       });
       setConfirmAction(null);
-      await fetchRequests(statusFilter);
+      await fetchRequests(statusFilter, page);
       if (onProcessed) {
         await onProcessed();
       }
@@ -96,7 +122,8 @@ export default function OwnerCancellationApprovalPage({ onProcessed }) {
           </h2>
           <p className="text-xs text-slate-400">
             Tinjau alasan pembatalan dari kasir. Persetujuan akan mengembalikan
-            stok produk secara otomatis satu kali.
+            stok produk secara otomatis satu kali. Total: {meta.total}{" "}
+            permintaan.
           </p>
         </div>
 
@@ -105,7 +132,7 @@ export default function OwnerCancellationApprovalPage({ onProcessed }) {
             <button
               key={tab}
               type="button"
-              onClick={() => setStatusFilter(tab)}
+              onClick={() => handleFilterChange(tab)}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition ${
                 statusFilter === tab
                   ? "bg-blue-600 text-white"
@@ -230,6 +257,33 @@ export default function OwnerCancellationApprovalPage({ onProcessed }) {
           </tbody>
         </table>
       </div>
+
+      {meta.last_page > 1 && (
+        <div className="flex items-center justify-between text-xs text-slate-400">
+          <span>
+            Halaman {meta.current_page} dari {meta.last_page} ({meta.total}{" "}
+            total)
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={meta.current_page <= 1 || loading}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Sebelumnya
+            </button>
+            <button
+              type="button"
+              disabled={meta.current_page >= meta.last_page || loading}
+              onClick={() => setPage((p) => Math.min(meta.last_page, p + 1))}
+              className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 font-medium text-slate-200 hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Berikutnya
+            </button>
+          </div>
+        </div>
+      )}
 
       {confirmAction && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">

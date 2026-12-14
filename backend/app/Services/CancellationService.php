@@ -16,7 +16,10 @@ class CancellationService
 
     public function requestCancellation(Transaction $transaction, User $requester, string $reason): CancellationRequest
     {
-        return DB::transaction(function () use ($transaction, $requester, $reason) {
+        $normalizedReason = trim($reason);
+
+        return DB::transaction(function () use ($transaction, $requester, $normalizedReason) {
+            // Urutan lock seragam: transactions -> cancellation_requests -> products
             $lockedTransaction = Transaction::query()
                 ->whereKey($transaction->id)
                 ->lockForUpdate()
@@ -48,7 +51,7 @@ class CancellationService
                 'transaction_id' => $lockedTransaction->id,
                 'requested_by' => $requester->id,
                 'approved_by' => null,
-                'reason' => trim($reason),
+                'reason' => $normalizedReason,
                 'status' => CancellationRequest::STATUS_PENDING,
                 'requested_at' => now(),
                 'reviewed_at' => null,
@@ -63,8 +66,16 @@ class CancellationService
         }
 
         return DB::transaction(function () use ($cancellationRequest, $owner) {
+            // Urutan lock seragam: transactions -> cancellation_requests -> products
+            $transaction = Transaction::query()
+                ->with('items')
+                ->whereKey($cancellationRequest->transaction_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $requestRow = CancellationRequest::query()
                 ->whereKey($cancellationRequest->id)
+                ->where('transaction_id', $transaction->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 
@@ -74,20 +85,18 @@ class CancellationService
                 ]);
             }
 
-            $transaction = Transaction::query()
-                ->with('items')
-                ->whereKey($requestRow->transaction_id)
-                ->lockForUpdate()
-                ->firstOrFail();
-
             if ($transaction->transaction_status === 'cancelled') {
                 throw ValidationException::withMessages([
                     'transaction' => ['Transaksi sudah berstatus cancelled.'],
                 ]);
             }
 
-            // Urutkan berdasarkan product_id untuk menghindari deadlock saat mengunci baris produk
-            foreach ($transaction->items->sortBy('product_id') as $item) {
+            // Urutkan product_id secara numerik ascending agar konsisten dengan checkout
+            $sortedItems = $transaction->items
+                ->sortBy(fn ($item) => (int) $item->product_id)
+                ->values();
+
+            foreach ($sortedItems as $item) {
                 $this->stockService->restoreForCancellation(
                     productId: (int) $item->product_id,
                     qty: (int) $item->quantity,
@@ -118,8 +127,15 @@ class CancellationService
         }
 
         return DB::transaction(function () use ($cancellationRequest, $owner) {
+            // Urutan lock seragam: transactions -> cancellation_requests
+            $transaction = Transaction::query()
+                ->whereKey($cancellationRequest->transaction_id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             $requestRow = CancellationRequest::query()
                 ->whereKey($cancellationRequest->id)
+                ->where('transaction_id', $transaction->id)
                 ->lockForUpdate()
                 ->firstOrFail();
 

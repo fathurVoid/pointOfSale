@@ -18,10 +18,12 @@ class CancellationRequestController extends Controller
     {
         $user = $request->user();
         $status = $request->query('status');
+        $perPage = min(max((int) $request->query('per_page', 15), 1), 100);
 
         $query = CancellationRequest::query()
             ->with(['transaction', 'requester:id,name,role', 'approver:id,name,role'])
-            ->latest('requested_at');
+            ->latest('requested_at')
+            ->latest('id');
 
         if ($user->role !== 'owner') {
             $query->where('requested_by', $user->id);
@@ -35,11 +37,15 @@ class CancellationRequestController extends Controller
             $query->where('status', $status);
         }
 
-        return response()->json($query->paginate(15));
+        return response()->json($query->paginate($perPage));
     }
 
     public function store(Request $request, Transaction $transaction)
     {
+        $request->merge([
+            'reason' => trim((string) $request->input('reason', '')),
+        ]);
+
         $validated = $request->validate([
             'reason' => ['required', 'string', 'min:5', 'max:500'],
         ]);
