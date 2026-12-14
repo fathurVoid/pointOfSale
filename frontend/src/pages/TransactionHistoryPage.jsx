@@ -12,6 +12,9 @@ function formatRupiah(amount) {
   }).format(amount);
 }
 
+const CANCELLATION_SUCCESS_MESSAGE =
+  "Permintaan pembatalan berhasil diajukan. Menunggu persetujuan Owner; transaksi belum dibatalkan.";
+
 export default function TransactionHistoryPage({
   transactions,
   cashiers = [],
@@ -102,13 +105,11 @@ export default function TransactionHistoryPage({
     setCancelError("");
     setCancelSuccess("");
     try {
-      const res = await api.post(
+      await api.post(
         `/api/transactions/${transactionId}/cancellation-requests`,
         { reason },
       );
-      setCancelSuccess(
-        res.data?.message || "Permintaan pembatalan berhasil diajukan.",
-      );
+      setCancelSuccess(CANCELLATION_SUCCESS_MESSAGE);
       setCancelTarget(null);
       await loadCancellationRequests();
       if (onCancellationRequested) {
@@ -156,6 +157,23 @@ export default function TransactionHistoryPage({
             Total: {meta.total ?? transactions.length} transaksi
           </span>
         </div>
+
+        {cancelSuccess && (
+          <div
+            role="status"
+            className="mt-4 flex items-start justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-300"
+          >
+            <p>{cancelSuccess}</p>
+            <button
+              type="button"
+              onClick={() => setCancelSuccess("")}
+              aria-label="Tutup notifikasi pembatalan"
+              className="rounded px-2 text-xs font-medium text-emerald-300 hover:bg-emerald-900/60"
+            >
+              Tutup
+            </button>
+          </div>
+        )}
 
         <div
           className={`mt-4 grid grid-cols-1 gap-3 ${
