@@ -90,3 +90,148 @@ Semua endpoint di bawah ini wajib menyertakan autentikasi Sanctum (`auth:sanctum
 ### 4. Detail Transaksi
 - **Endpoint:** `GET /api/transactions/{id}`
 - **Hak Akses:** `owner` dapat mengakses semua detail transaksi; `cashier` hanya dapat mengakses miliknya sendiri (`403 Forbidden` jika mengakses milik kasir lain).
+
+## Pengelolaan Akun Kasir (Owner)
+
+Semua endpoint di bawah ini memerlukan autentikasi Sanctum (`auth:sanctum`), akun aktif, dan role `owner`.
+- Guest tanpa autentikasi: `401 Unauthorized`.
+- Akun `cashier` atau akun nonaktif: `403 Forbidden`.
+- Target endpoint harus akun `cashier`. Target akun `owner` atau non-kasir lain: `422 Unprocessable Entity`.
+- ID user yang tidak ada: `404 Not Found`.
+- Password hash, password plaintext, dan `remember_token` tidak pernah dikembalikan di response.
+
+### 1. Daftar Akun Kasir
+- **Endpoint:** `GET /api/cashiers`
+- **Hak Akses:** `owner`
+- **Catatan:** Mengembalikan seluruh akun `cashier`, baik aktif maupun nonaktif, terurut berdasarkan `name` lalu `id`. Akun `owner` tidak pernah disertakan.
+- **Response `200 OK`:**
+```json
+{
+  "data": [
+    {
+      "id": 2,
+      "name": "Kasir Baru",
+      "email": "kasir.baru@example.test",
+      "role": "cashier",
+      "is_active": true,
+      "created_at": "2026-12-15 10:00:00",
+      "updated_at": "2026-12-15 10:00:00"
+    }
+  ]
+}
+```
+
+### 2. Buat Akun Kasir
+- **Endpoint:** `POST /api/cashiers`
+- **Hak Akses:** `owner`
+- **Request Body:**
+```json
+{
+  "name": "Kasir Baru",
+  "email": "kasir.baru@example.test",
+  "password": "MinimalDuaBelas",
+  "password_confirmation": "MinimalDuaBelas"
+}
+```
+- **Aturan validasi:**
+  - `name`: wajib, string, maksimal 100 karakter.
+  - `email`: wajib, format email valid, maksimal 255 karakter, unik setelah trim/lowercase.
+  - `password`: wajib, string, minimal 12 karakter, wajib cocok dengan `password_confirmation`.
+  - Input `role` dan `is_active` diabaikan; server selalu menetapkan `role = cashier` dan `is_active = true`.
+- **Response `201 Created`:**
+```json
+{
+  "message": "Akun kasir berhasil dibuat.",
+  "data": {
+    "id": 2,
+    "name": "Kasir Baru",
+    "email": "kasir.baru@example.test",
+    "role": "cashier",
+    "is_active": true,
+    "created_at": "2026-12-15 10:00:00",
+    "updated_at": "2026-12-15 10:00:00"
+  }
+}
+```
+- **Error `422`:** error validasi field; jika email sudah dipakai (termasuk akibat request bersamaan), error dilaporkan pada field `email`.
+
+### 3. Nonaktifkan Akun Kasir
+- **Endpoint:** `PATCH /api/cashiers/{cashier}/deactivate`
+- **Hak Akses:** `owner`
+- **Catatan:**
+  - Mengubah `is_active` menjadi `false` dan menghapus seluruh sesi database milik kasir target dalam transaksi yang sama bila sesi database menggunakan koneksi yang sama dengan aplikasi.
+  - Sesi user lain tidak dihapus.
+  - Jika `SESSION_DRIVER=database` dan `SESSION_CONNECTION` berbeda dari koneksi model `User`, operasi ditolak (`500` akibat `LogicException`) sebelum akun diubah; atomicity lintas koneksi tidak diklaim.
+- **Response `200 OK`:**
+```json
+{
+  "message": "Akun kasir berhasil dinonaktifkan.",
+  "data": {
+    "id": 2,
+    "name": "Kasir Baru",
+    "email": "kasir.baru@example.test",
+    "role": "cashier",
+    "is_active": false,
+    "created_at": "2026-12-15 10:00:00",
+    "updated_at": "2026-12-15 10:05:00"
+  }
+}
+```
+- **Error `422`:** target bukan kasir (`Hanya akun kasir yang dapat dikelola melalui endpoint ini.`) atau kasir sudah nonaktif (`Akun kasir sudah nonaktif.`).
+
+### 4. Aktifkan Kembali Akun Kasir
+- **Endpoint:** `PATCH /api/cashiers/{cashier}/reactivate`
+- **Hak Akses:** `owner`
+- **Response `200 OK`:**
+```json
+{
+  "message": "Akun kasir berhasil diaktifkan.",
+  "data": {
+    "id": 2,
+    "name": "Kasir Baru",
+    "email": "kasir.baru@example.test",
+    "role": "cashier",
+    "is_active": true,
+    "created_at": "2026-12-15 10:00:00",
+    "updated_at": "2026-12-15 10:10:00"
+  }
+}
+```
+- **Error `422`:** target bukan kasir (`Hanya akun kasir yang dapat dikelola melalui endpoint ini.`) atau kasir sudah aktif (`Akun kasir sudah aktif.`).
+
+### 5. Reset Password Akun Kasir
+- **Endpoint:** `PUT /api/cashiers/{cashier}/password`
+- **Hak Akses:** `owner`
+- **Request Body:**
+```json
+{
+  "password": "PasswordBaru123",
+  "password_confirmation": "PasswordBaru123"
+}
+```
+- **Aturan validasi:** `password` wajib, string, minimal 12 karakter, dan cocok dengan `password_confirmation`.
+- **Catatan:**
+  - Diperbolehkan untuk kasir aktif maupun nonaktif.
+  - Menghapus seluruh sesi database milik kasir target dalam transaksi yang sama dengan perubahan password bila sesi database menggunakan koneksi yang sama dengan aplikasi.
+  - Jika `SESSION_DRIVER=database` dan `SESSION_CONNECTION` berbeda dari koneksi model `User`, operasi ditolak (`500` akibat `LogicException`) sebelum password diubah; atomicity lintas koneksi tidak diklaim.
+- **Response `200 OK`:**
+```json
+{
+  "message": "Password kasir berhasil direset."
+}
+```
+- **Error `422`:** target bukan kasir (`Hanya akun kasir yang dapat dikelola melalui endpoint ini.`) atau validasi password gagal.
+
+### Format Error Validasi
+Error validasi mengikuti format standar Laravel:
+```json
+{
+  "message": "The given data was invalid.",
+  "errors": {
+    "password": [
+      "The password field must be at least 12 characters."
+    ]
+  }
+}
+```
+Pesan aktual dapat berbeda sesuai locale default aplikasi.

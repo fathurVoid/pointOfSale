@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CancellationRequestController;
+use App\Http\Controllers\Api\CashierController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ReceiptController;
@@ -67,6 +68,12 @@ Route::middleware([
 
         Route::post('/cancellation-requests/{cancellationRequest}/approve', [CancellationRequestController::class, 'approve']);
         Route::post('/cancellation-requests/{cancellationRequest}/reject', [CancellationRequestController::class, 'reject']);
+
+        Route::get('/cashiers', [CashierController::class, 'index']);
+        Route::post('/cashiers', [CashierController::class, 'store']);
+        Route::patch('/cashiers/{cashier}/deactivate', [CashierController::class, 'deactivate']);
+        Route::patch('/cashiers/{cashier}/reactivate', [CashierController::class, 'reactivate']);
+        Route::put('/cashiers/{cashier}/password', [CashierController::class, 'resetPassword']);
     });
 });
 

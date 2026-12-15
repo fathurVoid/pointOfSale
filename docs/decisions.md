@@ -262,6 +262,52 @@
 - Sanctum, RBAC, dan modul bisnis **belum diimplementasikan**.
 - Konfigurasi ini khusus local development; keputusan produksi tetap terpisah.
 
+### 2.15 Pengelolaan Akun Kasir dan Invarian Owner
+
+**Keputusan:**
+- Pengelolaan akun kasir (daftar, buat, nonaktifkan, aktifkan, reset password) hanya tersedia untuk Owner aktif melalui endpoint `/api/cashiers`.
+- Beberapa Owner aktif diperbolehkan, tetapi sistem wajib selalu memiliki minimal satu Owner aktif.
+- Endpoint pengelolaan kasir tidak dapat mengubah akun Owner; target non-kasir ditolak dengan HTTP `422`.
+- Perubahan role/status Owner di masa depan wajib menggunakan `App\Services\OwnerInvariantGuard` di dalam transaksi database yang sama dengan perubahan tersebut.
+- Tidak ada endpoint pengelolaan atau penghapusan Owner pada fase ini.
+- Password kasir minimal 12 karakter dan wajib dikonfirmasi. Reset password diperbolehkan untuk kasir nonaktif.
+- `app:create-owner` bersifat insert-only, mendukung beberapa Owner, menolak email duplikat, dan tidak pernah mengubah atau menonaktifkan akun yang sudah ada.
+- Deaktivasi dan reset password menghapus seluruh sesi database milik kasir target.
+
+**Invarian Owner:**
+- Setiap perubahan yang dapat mengurangi jumlah Owner aktif wajib mengikuti kontrak berikut:
+  - Mulai transaksi database sebelum memanggil guard.
+  - Panggil `OwnerInvariantGuard` di dalam transaksi yang sama dengan perubahan.
+  - Gunakan model user yang dikembalikan oleh guard.
+  - Simpan tepat nilai `role`/`is_active` final yang diperiksa guard.
+  - Jangan melewati guard dengan bulk update atau SQL langsung.
+  - Selesaikan seluruh operasi sebelum commit; jangan memindahkannya ke transaksi lain.
+- `OwnerInvariantGuard` mengambil PostgreSQL transaction-scoped advisory lock dengan key tetap `2026121401`, lalu mengunci baris user target dan menghitung Owner aktif.
+- Operasi yang menurunkan jumlah Owner aktif wajib memanggil guard sebelum perubahan, di transaksi yang sama. Count tanpa lock tidak boleh digunakan sebagai pengganti.
+- Urutan lock adalah advisory lock terlebih dahulu, baru row lock target. Jangan mengambil row lock target sebelum advisory lock.
+- Guard memverifikasi isolasi transaksi aktual pada koneksi model `User`. Hanya `READ COMMITTED` yang diterima; level lain (misalnya `REPEATABLE READ` atau `SERIALIZABLE`) ditolak dengan `LogicException` sebelum advisory lock dan sebelum perubahan Owner. Pemeriksaan ini hanya menjalankan SQL PostgreSQL pada driver `pgsql`; driver lain melewatinya.
+- `READ COMMITTED` diperlukan agar count setelah advisory lock melihat perubahan yang sudah di-commit oleh transaksi pemegang lock sebelumnya. Snapshot yang lebih lama dapat menghasilkan count basi.
+- Pada driver non-PostgreSQL (misalnya SQLite), advisory lock tidak dijalankan; guard tetap menyediakan pengecekan sekuensial, tetapi tidak menjamin konkurensi lintas koneksi.
+- Uji konkurensi PostgreSQL menggunakan database terisolasi `pos_test`; test tidak boleh dijalankan terhadap database development `pos`.
+- Uji konkurensi memakai dua proses dengan koneksi terpisah dan membuktikan kontensi melalui `pg_locks` dan `pg_stat_activity`: advisory lock Worker A terlihat granted, advisory lock Worker B terlihat ungranted dengan wait event `Lock`/`advisory`, baru setelah itu Worker A dilepas. Test gagal bila kontensi tidak teramati, sehingga tidak dapat lulus tanpa advisory lock.
+
+**Sesi dan atomicity:**
+- Jika `SESSION_DRIVER=database` dan `SESSION_CONNECTION` sama dengan koneksi model `User`, perubahan akun dan penghapusan sesi dilakukan dalam satu transaksi dan koneksi.
+- Jika `SESSION_CONNECTION` berbeda, operasi deaktivasi/reset password ditolak dengan `LogicException` sebelum perubahan akun; sistem tidak mengklaim atomicity lintas koneksi.
+- Untuk driver sesi non-database, tidak ada baris sesi database yang dihapus; sesi tersebut menjadi tanggung jawab driver masing-masing.
+- `remember_token` tidak dirotasi dan token Sanctum yang sudah terbit tidak dicabut oleh endpoint ini; cakupan invalidasi adalah baris sesi database milik kasir target.
+- Hanya sesi milik kasir target yang dihapus.
+
+**Alasan:**
+- Mencegah lockout total saat Owner terakhir dinonaktifkan atau didemote, termasuk pada request bersamaan.
+- Memisahkan pengelolaan kasir dari pengelolaan Owner.
+- Menjaga konsistensi sesi setelah perubahan kredensial atau status akun.
+
+**Konsekuensi:**
+- Setiap perubahan role/status Owner di masa depan harus menambahkan guard dan test regresi.
+- Konfigurasi sesi database harus menggunakan koneksi yang sama dengan koneksi aplikasi; konfigurasi berbeda akan ditolak secara eksplisit.
+- Perubahan pada key advisory lock atau syarat isolasi transaksi memerlukan review khusus.
+
 ## 3. Keputusan yang Belum Diselesaikan
 
 Keputusan berikut belum ditetapkan dan tidak boleh dianggap final:
