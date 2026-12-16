@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use Egulias\EmailValidator\EmailValidator;
+use Egulias\EmailValidator\Validation\RFCValidation;
 use InvalidArgumentException;
 
 final class ActivityMetadata
@@ -355,7 +357,7 @@ final class ActivityMetadata
                 );
             }
 
-            if (($definition['format'] ?? null) === 'email' && filter_var($value, FILTER_VALIDATE_EMAIL) === false) {
+            if (($definition['format'] ?? null) === 'email' && ! self::isValidEmail($value)) {
                 throw new InvalidArgumentException(
                     "Activity metadata value [{$path}] must be a valid email address."
                 );
@@ -411,5 +413,23 @@ final class ActivityMetadata
         throw new InvalidArgumentException(
             "Activity metadata value [{$path}] has an unsupported schema type for action [{$action}]."
         );
+    }
+
+    /**
+     * Mirror Laravel's default `email` rule (RFCValidation) so values accepted
+     * by application-level validation are also accepted here. The schema's
+     * max:255 check still runs before this format check.
+     */
+    private static function isValidEmail(string $value): bool
+    {
+        if (strlen($value) > 254) {
+            return false;
+        }
+
+        if (preg_match('/[\r\n]/', $value) > 0) {
+            return false;
+        }
+
+        return (new EmailValidator)->isValid($value, new RFCValidation);
     }
 }

@@ -321,6 +321,82 @@ class ActivityMetadataTest extends TestCase
         );
     }
 
+    public function test_laravel_rfc_valid_emails_are_accepted_for_email_metadata(): void
+    {
+        $acceptedEmails = [
+            'user@example.com',
+            'user@localhost',
+            'user@example',
+            'a@b',
+            'user+tag@example.com',
+            '"quoted"@example.com',
+            'user@[127.0.0.1]',
+            'user@éxample.com',
+        ];
+
+        foreach ($acceptedEmails as $email) {
+            $cashierMetadata = [
+                'email' => $email,
+                'role' => 'cashier',
+                'is_active' => true,
+            ];
+
+            $this->assertSame(
+                $cashierMetadata,
+                ActivityMetadata::validate(ActivityAction::CASHIER_CREATED, $cashierMetadata),
+            );
+
+            $ownerMetadata = [
+                'email' => $email,
+                'role' => 'owner',
+                'is_active' => true,
+                'source' => 'console',
+            ];
+
+            $this->assertSame(
+                $ownerMetadata,
+                ActivityMetadata::validate(ActivityAction::OWNER_PROVISIONED, $ownerMetadata),
+            );
+        }
+    }
+
+    public function test_rfc_invalid_malformed_and_oversized_emails_are_rejected_for_email_metadata(): void
+    {
+        $rejectedEmails = [
+            'not-an-email',
+            'user@',
+            '@example.com',
+            'user@@example.com',
+            'user@exa_mple.com',
+            'user@example..com',
+            "user@example.com\r\nBcc: evil@example.com",
+            str_repeat('a', 64).'@'.str_repeat('b', 63).'.'.str_repeat('c', 63).'.'.str_repeat('d', 62),
+        ];
+
+        foreach ($rejectedEmails as $email) {
+            $this->assertValidationRejects(
+                ActivityAction::CASHIER_CREATED,
+                [
+                    'email' => $email,
+                    'role' => 'cashier',
+                    'is_active' => true,
+                ],
+                'valid email address',
+            );
+
+            $this->assertValidationRejects(
+                ActivityAction::OWNER_PROVISIONED,
+                [
+                    'email' => $email,
+                    'role' => 'owner',
+                    'is_active' => true,
+                    'source' => 'console',
+                ],
+                'valid email address',
+            );
+        }
+    }
+
     public function test_required_keys_and_no_metadata_actions_enforce_the_schema(): void
     {
         $this->assertValidationRejects(

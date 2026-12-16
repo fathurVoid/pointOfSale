@@ -256,6 +256,48 @@ class CashierActivityLoggingTest extends TestCase
         $this->assertDatabaseCount('activity_logs', 0);
     }
 
+    public function test_api_accepts_laravel_rfc_valid_emails_and_logs_activity_without_errors(): void
+    {
+        $owner = $this->makeUser('owner');
+        $acceptedEmails = [
+            'user@localhost',
+            'user@example',
+            'a@b',
+            'user+tag@example.com',
+            '"quoted"@example.com',
+            'user@éxample.com',
+            'user@[127.0.0.1]',
+        ];
+
+        foreach ($acceptedEmails as $index => $email) {
+            $response = $this->actingAs($owner)
+                ->postJson('/api/cashiers', [
+                    'name' => 'RFC Cashier '.$index,
+                    'email' => $email,
+                    'password' => 'Password12345',
+                    'password_confirmation' => 'Password12345',
+                ]);
+
+            $response->assertCreated()->assertJsonPath('data.email', $email);
+            $this->assertDatabaseHas('users', [
+                'email' => $email,
+                'role' => 'cashier',
+            ]);
+        }
+
+        $logs = ActivityLog::query()
+            ->where('action', ActivityAction::CASHIER_CREATED)
+            ->orderBy('id')
+            ->get();
+
+        $this->assertCount(count($acceptedEmails), $logs);
+
+        foreach ($acceptedEmails as $index => $email) {
+            $this->assertSame($owner->id, $logs[$index]->actor_id);
+            $this->assertSame($email, $logs[$index]->metadata['email']);
+        }
+    }
+
     public function test_direct_service_calls_without_actor_remain_valid_and_log_null_actor(): void
     {
         $cashier = app(CashierAccountService::class)->create([
