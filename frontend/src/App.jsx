@@ -7,6 +7,23 @@ import ReportingPage from "./pages/ReportingPage";
 import CashierPosPage from "./pages/CashierPosPage";
 import TransactionHistoryPage from "./pages/TransactionHistoryPage";
 import OwnerCancellationApprovalPage from "./pages/OwnerCancellationApprovalPage";
+import CashierManagementPage from "./pages/CashierManagementPage";
+
+/**
+ * Owner-only render guard for the cashier management tab. Kept as a small
+ * component so the guard can be verified independently of navigation state.
+ */
+export function CashierManagementRoute({
+  activeTab,
+  isOwner,
+  onUnauthorized,
+}) {
+  if (activeTab !== "cashiers" || !isOwner) {
+    return null;
+  }
+
+  return <CashierManagementPage onUnauthorized={onUnauthorized} />;
+}
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -164,6 +181,18 @@ export default function App() {
     }
   }
 
+  const handleSessionExpired = useCallback((message) => {
+    setUser(null);
+    setActiveTab("dashboard");
+    setEmail("");
+    setPassword("");
+    setError(
+      typeof message === "string" && message.trim() !== ""
+        ? message
+        : "Sesi Anda telah berakhir. Silakan login kembali.",
+    );
+  }, []);
+
   async function handleCheckoutSuccess({ items, amount_received }) {
     const response = await api.post("/api/transactions", {
       items,
@@ -299,6 +328,19 @@ export default function App() {
                   Pembatalan
                 </button>
               )}
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("cashiers")}
+                  className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
+                    activeTab === "cashiers"
+                      ? "bg-blue-600 text-white"
+                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                  }`}
+                >
+                  Kelola Kasir
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setActiveTab("products")}
@@ -392,6 +434,14 @@ export default function App() {
 
           {activeTab === "cancellations" && isOwner && (
             <OwnerCancellationApprovalPage onProcessed={fetchPosData} />
+          )}
+
+          {activeTab === "cashiers" && isOwner && (
+            <CashierManagementRoute
+              activeTab={activeTab}
+              isOwner={isOwner}
+              onUnauthorized={handleSessionExpired}
+            />
           )}
 
           {activeTab === "products" && (

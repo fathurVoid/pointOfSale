@@ -1,6 +1,6 @@
 # Keputusan Teknis — Point of Sale Management System
 
-> **Status:** Keputusan yang tercantum di bawah ini telah disetujui untuk ruang lingkup proyek saat ini. Fase 1 fondasi selesai; Fase 2 scaffolding development lokal sudah diimplementasikan di branch kerja (`feature/docker-local-environment`, belum di-commit/PR). Keputusan yang belum diselesaikan tetap tercantum terpisah dan tidak boleh dianggap final.
+> **Status:** Keputusan yang tercantum di bawah ini telah disetujui untuk ruang lingkup proyek saat ini. Fase 1 fondasi selesai; Fase 2 scaffolding development lokal sudah diimplementasikan di branch kerja (`feature/docker-local-environment`, belum di-commit/PR). Activity logging backend Phase 1 juga sudah diimplementasikan di branch kerja `feature/cashier-account-management` (belum diverifikasi/di-commit). Keputusan yang belum diselesaikan tetap tercantum terpisah dan tidak boleh dianggap final.
 
 ## 1. Ringkasan Keputusan yang Disetujui
 
@@ -200,10 +200,10 @@
 
 **Konsekuensi:**
 
-- Tabel dan implementasi harus dibuat serta diuji.
+- Tabel dan implementasi dibuat sebagai migrasi additive oleh Person 1 pada fase activity logging backend; migrasi utama Person 2 tidak diubah.
 - Migrasi harus dikoordinasikan dengan Person 2 karena mereferensikan `users.id`.
-- Perlu kebijakan retensi, privasi, dan larangan mencatat data sensitif.
-- Migrasi belum dibuat pada Tahap 1.
+- Kebijakan retensi, privasi, dan larangan mencatat data sensitif dirinci pada bagian 2.16.
+- Migrasi `activity_logs` tidak dibuat pada Fase 1 fondasi; pembuatannya dilakukan pada Phase 1 activity logging dan belum dijalankan/diverifikasi pada branch kerja.
 
 ### 2.12 Migrasi Users — Dimiliki Person 2
 
@@ -262,6 +262,124 @@
 - Sanctum, RBAC, dan modul bisnis **belum diimplementasikan**.
 - Konfigurasi ini khusus local development; keputusan produksi tetap terpisah.
 
+### 2.15 Pengelolaan Akun Kasir dan Invarian Owner
+
+**Keputusan:**
+- Pengelolaan akun kasir (daftar, buat, nonaktifkan, aktifkan, reset password) hanya tersedia untuk Owner aktif melalui endpoint `/api/cashiers`.
+- Beberapa Owner aktif diperbolehkan, tetapi sistem wajib selalu memiliki minimal satu Owner aktif.
+- Endpoint pengelolaan kasir tidak dapat mengubah akun Owner; target non-kasir ditolak dengan HTTP `422`.
+- Perubahan role/status Owner di masa depan wajib menggunakan `App\Services\OwnerInvariantGuard` di dalam transaksi database yang sama dengan perubahan tersebut.
+- Tidak ada endpoint pengelolaan atau penghapusan Owner pada fase ini.
+- Password kasir minimal 12 karakter dan wajib dikonfirmasi. Reset password diperbolehkan untuk kasir nonaktif.
+- `app:create-owner` bersifat insert-only, mendukung beberapa Owner, menolak email duplikat, dan tidak pernah mengubah atau menonaktifkan akun yang sudah ada.
+- Deaktivasi dan reset password menghapus seluruh sesi database milik kasir target.
+
+**Invarian Owner:**
+- Setiap perubahan yang dapat mengurangi jumlah Owner aktif wajib mengikuti kontrak berikut:
+  - Mulai transaksi database sebelum memanggil guard.
+  - Panggil `OwnerInvariantGuard` di dalam transaksi yang sama dengan perubahan.
+  - Gunakan model user yang dikembalikan oleh guard.
+  - Simpan tepat nilai `role`/`is_active` final yang diperiksa guard.
+  - Jangan melewati guard dengan bulk update atau SQL langsung.
+  - Selesaikan seluruh operasi sebelum commit; jangan memindahkannya ke transaksi lain.
+- `OwnerInvariantGuard` mengambil PostgreSQL transaction-scoped advisory lock dengan key tetap `2026121401`, lalu mengunci baris user target dan menghitung Owner aktif.
+- Operasi yang menurunkan jumlah Owner aktif wajib memanggil guard sebelum perubahan, di transaksi yang sama. Count tanpa lock tidak boleh digunakan sebagai pengganti.
+- Urutan lock adalah advisory lock terlebih dahulu, baru row lock target. Jangan mengambil row lock target sebelum advisory lock.
+- Guard memverifikasi isolasi transaksi aktual pada koneksi model `User`. Hanya `READ COMMITTED` yang diterima; level lain (misalnya `REPEATABLE READ` atau `SERIALIZABLE`) ditolak dengan `LogicException` sebelum advisory lock dan sebelum perubahan Owner. Pemeriksaan ini hanya menjalankan SQL PostgreSQL pada driver `pgsql`; driver lain melewatinya.
+- `READ COMMITTED` diperlukan agar count setelah advisory lock melihat perubahan yang sudah di-commit oleh transaksi pemegang lock sebelumnya. Snapshot yang lebih lama dapat menghasilkan count basi.
+- Pada driver non-PostgreSQL (misalnya SQLite), advisory lock tidak dijalankan; guard tetap menyediakan pengecekan sekuensial, tetapi tidak menjamin konkurensi lintas koneksi.
+- Uji konkurensi PostgreSQL menggunakan database terisolasi `pos_test`; test tidak boleh dijalankan terhadap database development `pos`.
+- Uji konkurensi memakai dua proses dengan koneksi terpisah dan membuktikan kontensi melalui `pg_locks` dan `pg_stat_activity`: advisory lock Worker A terlihat granted, advisory lock Worker B terlihat ungranted dengan wait event `Lock`/`advisory`, baru setelah itu Worker A dilepas. Test gagal bila kontensi tidak teramati, sehingga tidak dapat lulus tanpa advisory lock.
+
+**Sesi dan atomicity:**
+- Jika `SESSION_DRIVER=database` dan `SESSION_CONNECTION` sama dengan koneksi model `User`, perubahan akun dan penghapusan sesi dilakukan dalam satu transaksi dan koneksi.
+- Jika `SESSION_CONNECTION` berbeda, operasi deaktivasi/reset password ditolak dengan `LogicException` sebelum perubahan akun; sistem tidak mengklaim atomicity lintas koneksi.
+- Untuk driver sesi non-database, tidak ada baris sesi database yang dihapus; sesi tersebut menjadi tanggung jawab driver masing-masing.
+- `remember_token` tidak dirotasi dan token Sanctum yang sudah terbit tidak dicabut oleh endpoint ini; cakupan invalidasi adalah baris sesi database milik kasir target.
+- Hanya sesi milik kasir target yang dihapus.
+
+**Alasan:**
+- Mencegah lockout total saat Owner terakhir dinonaktifkan atau didemote, termasuk pada request bersamaan.
+- Memisahkan pengelolaan kasir dari pengelolaan Owner.
+- Menjaga konsistensi sesi setelah perubahan kredensial atau status akun.
+
+**Konsekuensi:**
+- Setiap perubahan role/status Owner di masa depan harus menambahkan guard dan test regresi.
+- Konfigurasi sesi database harus menggunakan koneksi yang sama dengan koneksi aplikasi; konfigurasi berbeda akan ditolak secara eksplisit.
+- Perubahan pada key advisory lock atau syarat isolasi transaksi memerlukan review khusus.
+
+### 2.16 Activity Logging Backend — Phase 1
+
+**Status:** Diimplementasikan di branch kerja `feature/cashier-account-management`; belum dijalankan/diverifikasi dan belum di-commit.
+
+**Keputusan skema:**
+- `activity_logs` adalah tabel kustom milik Person 1 dengan migrasi additive `2026_12_15_000001_create_activity_logs_table.php`; migrasi Person 2 tidak diubah.
+- Primary key berupa bigint.
+- `actor_id` nullable dan merupakan foreign key ke `users.id` dengan `restrictOnDelete()`.
+- `action` maksimal 64 karakter.
+- `target_type` nullable, maksimal 50 karakter.
+- `target_id` nullable unsigned bigint.
+- `metadata` berupa JSON nullable.
+- Hanya memiliki `created_at` yang immutable; tidak memiliki `updated_at`.
+- Index: `(created_at, id)`, `(actor_id, created_at)`, `(action, created_at)`, dan `(target_type, target_id, created_at)`.
+- `target_type`/`target_id` adalah referensi polimorfik level aplikasi tanpa foreign key database.
+- Event CLI/system menggunakan `actor_id = null`.
+- Tidak ada kolom IP address atau user agent pada Phase 1.
+- Tidak ada job retensi atau penghapusan otomatis.
+
+**Event catalog Phase 1:**
+
+| Action | Aktor | Target | Metadata schema (allowlist + constraint) |
+|---|---|---|---|
+| `cashier.created` | Owner melalui HTTP; `null` untuk pemanggilan service langsung | User kasir | `email` (string email valid, maks. 255), `role` (enum `cashier`, maks. 20), `is_active` (boolean) |
+| `cashier.deactivated` | Owner melalui HTTP; `null` untuk pemanggilan service langsung | User kasir | `is_active` (array dengan exact key `before` boolean dan `after` boolean), `sessions_revoked` (boolean) |
+| `cashier.reactivated` | Owner melalui HTTP; `null` untuk pemanggilan service langsung | User kasir | `is_active` (array dengan exact key `before` boolean dan `after` boolean) |
+| `cashier.password_reset` | Owner melalui HTTP; `null` untuk pemanggilan service langsung | User kasir | `sessions_revoked` (boolean) |
+| `owner.provisioned` | `null` karena berasal dari CLI | User Owner | `email` (string email valid, maks. 255), `role` (enum `owner`, maks. 20), `is_active` (boolean), `source` (enum `console`, maks. 20) |
+| `auth.login` | User yang berhasil terautentikasi | User yang sama | `guard` (enum `web`, maks. 20) |
+| `auth.logout` | User yang berhasil logout | User yang sama | Tidak ada key yang diizinkan; metadata disimpan sebagai `null` |
+
+Semua key yang tercantum pada schema bersifat wajib dan tidak nullable pada Phase 1.
+
+**Kebijakan metadata dan rahasia:**
+- Metadata menggunakan allowlist eksplisit per action; setiap action memiliki schema sendiri dan tidak ada key arbitrary yang diterima. Schema divalidasi oleh validator bersama `App\Support\ActivityMetadata` yang dipakai baik saat logging (`ActivityLogger`) maupun saat serialisasi API (`ActivityLogService`).
+- Key yang tidak dikenal, key yang diizinkan untuk action lain, tipe nilai yang salah, nilai `null` pada field non-nullable, nilai enum di luar daftar, email tidak valid, string melebihi batas panjang, serta nested array/object yang tidak didukung schema ditolak dengan `InvalidArgumentException` dan tidak pernah disimpan. Key atau nilai yang tidak valid tidak boleh dibuang diam-diam.
+- Denylist key sensitif tetap dipertahankan sebagai defense-in-depth dan mencakup variasi snake_case, camelCase, serta nested, misalnya `password`, `password_confirmation`, `passwordConfirmation`, `remember_token`, `rememberToken`, `session_id`, `sessionId`, `access_token`, `accessToken`, `personal_access_token`, `ip_address`, dan `user_agent`. Denylist bukan mekanisme utama dan tidak dapat mendeteksi setiap nilai rahasia; proteksi utama adalah schema allowlist per action beserta validasi tipe/format/nilai.
+- Tidak ada field sensitif pada schema mana pun. Password plaintext, password hash, password confirmation, token, cookie, session ID, authorization header, CSRF token, raw request body, IP address, dan user agent tidak pernah disimpan pada `activity_logs`.
+- Metadata disusun eksplisit per event; model User utuh dan raw request body tidak boleh diserialisasi.
+- API hanya mengembalikan metadata yang lolos validasi schema yang sama. Metadata legacy, malformed, tidak lengkap, memiliki key tambahan, atau berasal dari action yang tidak dikenal dikembalikan sebagai `null`, bukan sebagai nilai mentah atau parsial.
+
+**Transaction dan failure semantics:**
+- `ActivityLogger::record()` tidak membuka atau commit transaksi sendiri dan memakai koneksi database yang sama dengan operasi bisnis.
+- Mutasi akun kasir (`create`, `deactivate`, `reactivate`, `resetPassword`) dan pencatatan activity log berada dalam transaksi yang sama. Jika pencatatan gagal, mutasi akun dan invalidasi sesi ikut rollback.
+- Pembuatan Owner melalui `app:create-owner` dan pencatatan `owner.provisioned` bersifat atomik. Jika pencatatan gagal, pembuatan Owner rollback dan command mengembalikan status gagal.
+- Pencatatan `auth.login` dan `auth.logout` bersifat best-effort melalui `ActivityLogger::recordSafely()`. Kegagalan dicatat ke application log, tidak mengubah response autentikasi, dan tidak membocorkan error internal ke client.
+- Login gagal dan request tidak terotorisasi tidak dicatat pada Phase 1.
+- Activity logging tidak menggunakan Eloquent observer dan tidak dipanggil dari seeder.
+
+**API read-only (Owner):**
+- `GET /api/activity-logs` berada di grup route `auth:sanctum`, user aktif, dan Owner-only.
+- Filter: `actor_id`, `action`, `target_type`, `target_id`, `start_date`, `end_date`, dan `per_page`.
+- `target_type` dapat digunakan sendiri; `target_id` mewajibkan `target_type`.
+- Nilai `action` dan `target_type` dibatasi ke katalog Phase 1; tanggal divalidasi dan rentang tanggal harus konsisten.
+- `per_page` default 20, minimum 1, maksimum 100; tidak ada result set tanpa batas.
+- Sorting tetap: `created_at DESC`, lalu `id DESC`.
+- Response memuat `data` dan `meta.current_page`, `meta.last_page`, `meta.per_page`, `meta.total`.
+- Setiap record memuat `id`, `action`, `actor` (`id`, `name`, `email` saja), `target` (`type`, `id`, `label`), `metadata`, dan `created_at`. Nilai `metadata` tervalidasi terhadap schema action dan menjadi `null` jika metadata tersimpan tidak valid/legacy atau action tidak memiliki metadata.
+- Actor `null` dikembalikan sebagai `null`, bukan user rekaan.
+- Label target memakai nama user jika aman tersedia; jika tidak, fallback terkontrol `User #<id>`.
+- API bersifat append-only: tidak ada endpoint create, update, atau delete pada Phase 1.
+
+**Invarian dan batas kepemilikan:**
+- `EnsureUserIsOwner`, `EnsureUserIsActive`, dan `OwnerInvariantGuard` tidak diubah.
+- Dukungan beberapa Owner tetap berlaku; invarian minimal satu Owner aktif tidak dilemahkan.
+- Migrasi, seeder, dan modul milik Person 2 tidak diubah.
+
+**Ditunda dan belum final:**
+- Kebijakan retensi, arsip, backup, dan penghapusan activity log belum ditetapkan; tidak boleh dianggap final.
+- Foreign key `restrictOnDelete()` mencegah penghapusan user yang masih direferensikan sebagai aktor. Strategi penghapusan/arsip user dan log di masa depan masih memerlukan keputusan terpisah.
+- Kebijakan privasi dan akses jangka panjang di luar endpoint Owner-only Phase 1 belum final.
+
 ## 3. Keputusan yang Belum Diselesaikan
 
 Keputusan berikut belum ditetapkan dan tidak boleh dianggap final:
@@ -285,11 +403,11 @@ Keputusan berikut belum ditetapkan dan tidak boleh dianggap final:
 6. **Migrasi Sanctum**
    - Apakah `personal_access_tokens` diperlukan untuk alur SPA cookie dan siapa yang memiliki migrasinya.
 
-7. **Foreign key activity log**
-   - Perilaku penghapusan data pengguna yang direferensikan `activity_logs` belum ditentukan.
+7. **Penghapusan user yang direferensikan activity log**
+   - Phase 1 memakai `actor_id` nullable dengan `restrictOnDelete()`, sehingga user yang masih menjadi aktor tidak dapat dihapus. Strategi penghapusan, anonimisasi, atau arsip user/log di masa depan belum ditentukan.
 
 8. **Retensi dan backup activity log**
-   - Lama penyimpanan, strategi arsip, dan backup belum ditentukan.
+   - Lama penyimpanan, strategi arsip, dan backup belum ditentukan. Phase 1 tidak memiliki job retensi atau penghapusan otomatis; kebijakan ini tidak boleh dianggap final.
 
 9. **CI/CD dan pengujian otomatis**
    - Pipeline, cakupan pengujian, dan tools belum ditentukan.

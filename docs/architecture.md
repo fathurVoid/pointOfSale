@@ -1,6 +1,6 @@
 # Arsitektur Sistem — Point of Sale Management System
 
-> **Status:** Dokumen arsitektur hidup. Fase 1 fondasi selesai; Fase 2 scaffolding lingkungan development lokal sudah diimplementasikan di branch kerja (`feature/docker-local-environment`, belum di-commit/PR). Komponen produksi dan modul bisnis masih planned/belum diimplementasikan.
+> **Status:** Dokumen arsitektur hidup. Fase 1 fondasi selesai; Fase 2 scaffolding lingkungan development lokal sudah diimplementasikan di branch kerja (`feature/docker-local-environment`, belum di-commit/PR). Autentikasi Sanctum, otorisasi Owner/Kasir, pengelolaan akun kasir, dan activity logging backend Phase 1 sudah ada di branch kerja (belum diverifikasi/di-commit). Modul bisnis POS lainnya dan komponen produksi masih planned/belum diimplementasikan.
 
 ## 1. Ringkasan Sistem
 
@@ -37,10 +37,11 @@ Prinsip utama:
 - Vite dev proxy lokal `/api`, `/sanctum`, `/up` -> `http://api:8000`.
 - Persistent named volumes: `db_data`, `backend_vendor`, `frontend_node_modules`.
 - Healthchecks: DB `pg_isready`, API `GET /up`, Frontend `GET /`.
+- Autentikasi Sanctum SPA: login, logout, `me`, dan middleware user aktif.
+- Otorisasi Owner/Kasir dan pengelolaan akun kasir Owner-only.
+- Activity logging backend Phase 1: tabel `activity_logs`, logger transaksional, event kasir/Owner/auth, dan API riwayat Owner-only.
 
 **Still planned / not yet implemented:**
-- Laravel Sanctum SPA cookie authentication (install/config/endpoints).
-- Role-based authorization middleware/policies (Owner/Kasir).
 - POS business modules/API contracts (products, stock, transactions, cancellation, receipts, reports).
 - Production Caddy reverse proxy, HTTPS/TLS, and production static serving.
 - VPS deployment pipeline and production hardening.
@@ -77,7 +78,7 @@ PostgreSQL
 - Request yang mengubah data harus melalui validasi dan otorisasi backend.
 - Error bisnis dikembalikan dalam format response yang konsisten.
 - Frontend tidak boleh mengandalkan status UI sebagai pengganti pemeriksaan backend.
-- Aktivitas sensitif direncanakan dicatat ke tabel `activity_logs`.
+- Aktivitas sensitif dicatat ke tabel `activity_logs` melalui service logging eksplisit; implementasi backend Phase 1 tersedia di branch kerja.
 
 ## 3. Arsitektur Pengembangan Lokal
 
@@ -146,7 +147,7 @@ Caddy (HTTPS/TLS, reverse proxy)
 - Autentikasi direncanakan menggunakan **Laravel Sanctum SPA Cookie Authentication**.
 - SPA React dan API direncanakan berada dalam konteks origin yang mendukung cookie authentication.
 - Session cookie harus menggunakan konfigurasi `HttpOnly`, `Secure` pada produksi, dan kebijakan `SameSite` yang sesuai.
-- Endpoint login dan logout harus dilindungi dari penyalahgunaan dan dicatat pada activity log.
+- Endpoint login dan logout dicatat secara best-effort ke activity log dan tidak boleh gagal hanya karena pencatatan log gagal.
 - Password disimpan sebagai hash, bukan plaintext.
 
 ### Otorisasi
@@ -179,11 +180,18 @@ Caddy (HTTPS/TLS, reverse proxy)
 - Akun database aplikasi menggunakan hak akses minimum yang diperlukan.
 - Backup database harus disimpan dan diakses secara aman.
 
-### Audit
+### Activity Logging (Phase 1)
 
-- Tabel `activity_logs` direncanakan mencatat aktivitas sensitif.
-- Data sensitif seperti password, token, dan cookie tidak boleh dicatat.
-- Migrasi `activity_logs` belum dibuat dan harus dikoordinasikan dengan Person 2.
+- Implementasi backend Phase 1 berada di branch kerja `feature/cashier-account-management` (belum diverifikasi/di-commit).
+- Tabel kustom `activity_logs` menyimpan actor nullable (FK `users.id` dengan `restrictOnDelete()`), action, target polimorfik level aplikasi tanpa FK, metadata JSON, dan `created_at` immutable; tidak memiliki `updated_at`.
+- Event Phase 1: `cashier.created`, `cashier.deactivated`, `cashier.reactivated`, `cashier.password_reset`, `owner.provisioned`, `auth.login`, dan `auth.logout`.
+- Mutasi akun kasir dan provisioning Owner menulis activity record dalam transaksi yang sama; kegagalan logging me-rollback mutasi.
+- `auth.login` dan `auth.logout` bersifat best-effort dan tidak memutus autentikasi jika logging gagal.
+- API `GET /api/activity-logs` hanya untuk Owner aktif, bersifat read-only dan paginated, dengan filter yang tervalidasi.
+- Metadata divalidasi terhadap schema allowlist eksplisit per action oleh validator bersama (`App\Support\ActivityMetadata`) untuk logging maupun serialisasi API; key tidak dikenal, tipe/enum/format/panjang tidak valid, dan nested array/object di luar schema ditolak. API hanya mengembalikan metadata tervalidasi dan `null` untuk metadata invalid/legacy.
+- Denylist key sensitif (termasuk variasi snake_case/camelCase) dipertahankan sebagai defense-in-depth, bukan mekanisme utama. Tidak ada field sensitif pada schema; tidak menyimpan IP address, user agent, password, hash, token, cookie, session ID, authorization header, CSRF token, atau raw request body.
+- Tidak memakai Eloquent observer atau seeder; migrasi bersifat additive dan tidak mengubah skema Person 2.
+- Retensi, arsip, backup, dan strategi penghapusan user/log belum final.
 
 ## 6. Batas Integrasi Tim
 
@@ -206,9 +214,9 @@ Caddy (HTTPS/TLS, reverse proxy)
    - peran `owner` atau `cashier`;
    - status aktivasi;
    - timestamp.
-2. **Activity log** dimiliki oleh Person 1 dan mereferensikan `users.id`.
+2. **Activity log** dimiliki oleh Person 1 dan mereferensikan `users.id` melalui `actor_id` nullable dengan `restrictOnDelete()`; target dicatat sebagai referensi polimorfik level aplikasi.
 3. **API contract** untuk autentikasi, pengguna, produk, stok, transaksi, dan laporan harus disepakati sebelum implementasi saling bergantung.
-4. **Migrasi aktivitas** tidak boleh dibuat sebelum urutan migrasi dan kontrak foreign key disepakati dengan Person 2.
+4. **Migrasi aktivitas** dibuat sebagai migrasi additive setelah migrasi Person 2; perubahan skema lanjutan harus dikoordinasikan dengan Person 2.
 
 ## 7. Keputusan yang Belum Diselesaikan
 
