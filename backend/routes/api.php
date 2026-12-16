@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\ActivityLogController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CancellationRequestController;
 use App\Http\Controllers\Api\CashierController;
@@ -74,6 +75,8 @@ Route::middleware([
         Route::patch('/cashiers/{cashier}/deactivate', [CashierController::class, 'deactivate']);
         Route::patch('/cashiers/{cashier}/reactivate', [CashierController::class, 'reactivate']);
         Route::put('/cashiers/{cashier}/password', [CashierController::class, 'resetPassword']);
+
+        Route::get('/activity-logs', [ActivityLogController::class, 'index']);
     });
 });
 

@@ -2,7 +2,9 @@
 
 namespace App\Services;
 
+use App\Models\ActivityLog;
 use App\Models\User;
+use App\Support\ActivityAction;
 use Closure;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
@@ -12,6 +14,10 @@ use LogicException;
 
 class CashierAccountService
 {
+    public function __construct(
+        private readonly ActivityLogger $activityLogger,
+    ) {}
+
     public function listCashiers(): Collection
     {
         return User::query()
@@ -21,39 +27,56 @@ class CashierAccountService
             ->get();
     }
 
-    public function create(array $attributes): User
+    public function create(array $attributes, ?User $actor = null): User
     {
-        $user = new User;
-        $user->name = trim((string) $attributes['name']);
-        $user->email = strtolower(trim((string) $attributes['email']));
-        $user->password = $attributes['password'];
-        $user->role = 'cashier';
-        $user->is_active = true;
+        $connection = $this->userConnectionName();
 
-        try {
-            $user->save();
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages([
-                'email' => ['Email sudah digunakan.'],
-            ]);
-        }
+        return DB::connection($connection)->transaction(function () use ($attributes, $actor, $connection) {
+            $user = new User;
+            $user->name = trim((string) $attributes['name']);
+            $user->email = strtolower(trim((string) $attributes['email']));
+            $user->password = $attributes['password'];
+            $user->role = 'cashier';
+            $user->is_active = true;
 
-        return $user;
+            try {
+                $user->save();
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages([
+                    'email' => ['Email sudah digunakan.'],
+                ]);
+            }
+
+            $this->activityLogger->record(
+                ActivityAction::CASHIER_CREATED,
+                $actor,
+                ActivityLog::TARGET_USER,
+                (int) $user->getKey(),
+                [
+                    'email' => $user->email,
+                    'role' => $user->role,
+                    'is_active' => (bool) $user->is_active,
+                ],
+                $connection,
+            );
+
+            return $user;
+        });
     }
 
-    public function deactivate(User $cashier): User
+    public function deactivate(User $cashier, ?User $actor = null): User
     {
-        return $this->changeActiveState($cashier, false);
+        return $this->changeActiveState($cashier, false, $actor);
     }
 
-    public function reactivate(User $cashier): User
+    public function reactivate(User $cashier, ?User $actor = null): User
     {
-        return $this->changeActiveState($cashier, true);
+        return $this->changeActiveState($cashier, true, $actor);
     }
 
-    public function resetPassword(User $cashier, string $password): User
+    public function resetPassword(User $cashier, string $password, ?User $actor = null): User
     {
-        return $this->transactionForCashier($cashier, function (User $lockedCashier) use ($password) {
+        return $this->transactionForCashier($cashier, function (User $lockedCashier) use ($password, $actor) {
             $sessionConnection = $this->sessionConnectionForAtomicInvalidation();
 
             $lockedCashier->password = $password;
@@ -61,18 +84,28 @@ class CashierAccountService
 
             $this->deleteSessions($lockedCashier, $sessionConnection);
 
+            $this->activityLogger->record(
+                ActivityAction::CASHIER_PASSWORD_RESET,
+                $actor,
+                ActivityLog::TARGET_USER,
+                (int) $lockedCashier->getKey(),
+                ['sessions_revoked' => $sessionConnection !== null],
+                $this->userConnectionName(),
+            );
+
             return $lockedCashier;
         });
     }
 
-    private function changeActiveState(User $cashier, bool $active): User
+    private function changeActiveState(User $cashier, bool $active, ?User $actor = null): User
     {
-        return $this->transactionForCashier($cashier, function (User $lockedCashier) use ($active) {
+        return $this->transactionForCashier($cashier, function (User $lockedCashier) use ($active, $actor) {
             if ($lockedCashier->is_active === $active) {
                 abort(422, $active ? 'Akun kasir sudah aktif.' : 'Akun kasir sudah nonaktif.');
             }
 
             $sessionConnection = $active ? null : $this->sessionConnectionForAtomicInvalidation();
+            $before = (bool) $lockedCashier->is_active;
 
             $lockedCashier->is_active = $active;
             $lockedCashier->save();
@@ -80,6 +113,26 @@ class CashierAccountService
             if (! $active) {
                 $this->deleteSessions($lockedCashier, $sessionConnection);
             }
+
+            $metadata = [
+                'is_active' => [
+                    'before' => $before,
+                    'after' => $active,
+                ],
+            ];
+
+            if (! $active) {
+                $metadata['sessions_revoked'] = $sessionConnection !== null;
+            }
+
+            $this->activityLogger->record(
+                $active ? ActivityAction::CASHIER_REACTIVATED : ActivityAction::CASHIER_DEACTIVATED,
+                $actor,
+                ActivityLog::TARGET_USER,
+                (int) $lockedCashier->getKey(),
+                $metadata,
+                $this->userConnectionName(),
+            );
 
             return $lockedCashier;
         });

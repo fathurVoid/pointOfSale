@@ -1,7 +1,7 @@
 # Point of Sale Management System
 
-> **Status proyek:** Tahap 2 — Scaffolding lingkungan development lokal (in progress, belum di-commit).
-> Fondasi repositori Fase 1 selesai dan terintegrasi ke `develop` (PR #1 merged). Scaffolding lokal Laravel 13, React + Vite + Tailwind CSS, PostgreSQL 18, dan Docker Compose sudah ada di branch kerja Fase 2, namun autentikasi, modul bisnis POS, dan deployment produksi **belum diimplementasikan**.
+> **Status proyek:** Tahap 2 — Scaffolding lingkungan development lokal dan modul backend awal (belum di-commit/diverifikasi).
+> Fondasi repositori Fase 1 selesai dan terintegrasi ke `develop` (PR #1 merged). Scaffolding lokal Laravel 13, React + Vite + Tailwind CSS, PostgreSQL 18, dan Docker Compose sudah ada. Autentikasi Sanctum, otorisasi Owner/Kasir, pengelolaan akun kasir, dan activity logging backend Phase 1 sudah diimplementasikan di branch kerja; modul bisnis POS lainnya dan deployment produksi **belum diimplementasikan**.
 
 ## 1. Judul Proyek
 
@@ -24,13 +24,17 @@ Tujuan utama proyek ini adalah:
 4. Menerapkan praktik pengembangan kolaboratif menggunakan Git, Pull Request, dan pembagian modul yang jelas.
 5. Menyediakan fondasi deployment yang dapat dioperasikan pada Linux VPS menggunakan Docker Compose dan Caddy.
 
-## 4. Fitur Utama yang Direncanakan
+## 4. Fitur Utama
 
-Fitur berikut **belum diimplementasikan** pada tahap ini:
+Fitur backend berikut sudah tersedia di branch kerja, dengan verifikasi otomatis masih tertunda:
 
 - Autentikasi login dan logout menggunakan Laravel Sanctum.
 - Otorisasi berbasis peran untuk Owner dan Kasir.
 - Pengelolaan akun kasir oleh Owner.
+- Pencatatan aktivitas pengguna melalui activity log Phase 1 (Owner-only read API).
+
+Fitur berikut **belum diimplementasikan** pada tahap ini:
+
 - Pengelolaan kategori dan produk.
 - Pengarsipan produk.
 - Pengelolaan stok dan riwayat pergerakan stok.
@@ -42,7 +46,6 @@ Fitur berikut **belum diimplementasikan** pada tahap ini:
 - Pembuatan struk, termasuk PDF dan struk thermal.
 - Laporan penjualan, laba kotor, dan statistik dashboard.
 - Ekspor laporan ke PDF dan Excel.
-- Pencatatan aktivitas pengguna melalui activity log.
 - Deployment produksi menggunakan Docker Compose, Caddy, dan HTTPS.
 
 ## 5. Peran Pengguna
@@ -154,8 +157,8 @@ Catatan:
 
 - Person 2 memiliki tujuh migrasi database utama dan seeder utama, termasuk migrasi tabel `users`.
 - Person 1 tidak boleh membuat, mengganti, atau memodifikasi migrasi utama milik Person 2.
-- Tabel `activity_logs` dimiliki oleh Person 1 dan merupakan tabel terpisah. Migrasinya harus dikoordinasikan dengan Person 2 karena mereferensikan `users.id`.
-- Migrasi `activity_logs` belum dibuat pada tahap ini.
+- Tabel `activity_logs` dimiliki oleh Person 1 dan merupakan tabel terpisah. Migrasinya bersifat additive setelah migrasi Person 2, mereferensikan `users.id` melalui `actor_id` nullable dengan `restrictOnDelete()`, dan tidak mengubah migrasi utama.
+- Migrasi `activity_logs` sudah dibuat di branch kerja `feature/cashier-account-management`, tetapi belum dijalankan/diverifikasi pada branch ini.
 
 ## 9. Status Pengembangan Saat Ini
 
@@ -164,18 +167,19 @@ Catatan:
 - Repositori Git telah diinisialisasi dan remote GitHub dikonfigurasi.
 - Struktur monorepo dasar dan dokumen fondasi Fase 1 tersedia.
 - PR #1 (Phase 1 foundation) merged ke `develop`.
-- Branch kerja Fase 2: `feature/docker-local-environment` (lokal, pekerjaan scaffolding belum di-commit/push/PR).
+- Branch kerja activity logging: `feature/cashier-account-management` (pekerjaan Phase 1 activity logging belum di-commit/diverifikasi).
 - Scaffold Laravel 13 di `backend/` (migrasi default Laravel ada, belum dimodifikasi/dijalankan; ownership Person 2 tetap berlaku).
 - Scaffold React 19 + Vite 8 + Tailwind CSS 4 di `frontend/`.
 - Docker Compose lokal (`compose.yaml`) untuk `db` (PostgreSQL 18), `api` (PHP 8.5 CLI), `frontend` (Node 24).
 - Docker PHP lokal: `docker/php/Dockerfile`, `entrypoint.sh`, `php.ini`.
 - Vite dev proxy lokal: `/api`, `/sanctum`, `/up` -> `http://api:8000`.
 - Dokumentasi lokal: `docs/local-development.md`.
+- Autentikasi Sanctum: login, logout, `me`, dan middleware user aktif.
+- Otorisasi Owner/Kasir dan endpoint pengelolaan akun kasir.
+- Activity logging backend Phase 1: tabel `activity_logs`, event kasir/Owner/auth, dan `GET /api/activity-logs` Owner-only.
 
 ### Belum tersedia / belum diimplementasikan
 
-- Laravel Sanctum SPA cookie authentication dan alur login/logout.
-- Middleware otorisasi peran Owner/Kasir.
 - Kontrak API POS dan endpoint bisnis.
 - Migrasi/seeder bisnis utama milik Person 2 (termasuk `users`) — belum dibuat/dijalankan oleh Person 1.
 - Modul POS: kategori, produk, stok, transaksi, pembatalan, struk, laporan, dashboard.
@@ -206,7 +210,8 @@ Instalasi PHP/Composer/Node.js/PostgreSQL di host **tidak wajib** untuk workflow
 ### Belum tersedia / tidak boleh dijalankan
 
 - Migrasi/seeder bisnis POS (ownership Person 2) — **jangan dijalankan** selama Phase 2 tanpa koordinasi/persetujuan eksplisit.
-- Login/auth Sanctum, endpoint bisnis POS, transaksi, pembatalan, struk, dan laporan — belum diimplementasikan.
+- Endpoint bisnis POS, transaksi, pembatalan, struk, dan laporan — belum diimplementasikan.
+- Verifikasi test dan migrasi activity logging memerlukan otorisasi eksplisit; migrasi `activity_logs` belum dijalankan pada branch ini.
 - Konfigurasi Caddy/HTTPS/deployment VPS — belum dikonfigurasi.
 
 ## 11. Alur Kerja Git

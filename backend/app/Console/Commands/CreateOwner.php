@@ -2,9 +2,14 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ActivityLog;
 use App\Models\User;
+use App\Services\ActivityLogger;
+use App\Support\ActivityAction;
 use Illuminate\Console\Command;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class CreateOwner extends Command
 {
@@ -12,7 +17,7 @@ class CreateOwner extends Command
 
     protected $description = 'Create an owner account';
 
-    public function handle(): int
+    public function handle(ActivityLogger $activityLogger): int
     {
         $name = trim((string) $this->ask('Owner name'));
 
@@ -68,10 +73,33 @@ class CreateOwner extends Command
         $user->role = 'owner';
         $user->is_active = true;
 
+        $connection = (new User)->getConnectionName() ?: DB::getDefaultConnection();
+
         try {
-            $user->save();
+            DB::connection($connection)->transaction(function () use ($user, $activityLogger, $connection) {
+                $user->save();
+
+                $activityLogger->record(
+                    ActivityAction::OWNER_PROVISIONED,
+                    null,
+                    ActivityLog::TARGET_USER,
+                    (int) $user->getKey(),
+                    [
+                        'email' => $user->email,
+                        'role' => $user->role,
+                        'is_active' => (bool) $user->is_active,
+                        'source' => 'console',
+                    ],
+                    $connection,
+                );
+            });
         } catch (UniqueConstraintViolationException) {
             $this->error('This email address is already registered.');
+
+            return self::FAILURE;
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->error('Owner account could not be created. No changes were saved.');
 
             return self::FAILURE;
         }

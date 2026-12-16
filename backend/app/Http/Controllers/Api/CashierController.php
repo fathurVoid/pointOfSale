@@ -35,7 +35,7 @@ class CashierController extends Controller
             'password' => ['required', 'string', 'min:12', 'confirmed'],
         ]);
 
-        $cashier = $this->cashiers->create($validated);
+        $cashier = $this->cashiers->create($validated, $request->user());
 
         return response()->json([
             'message' => 'Akun kasir berhasil dibuat.',
@@ -43,9 +43,9 @@ class CashierController extends Controller
         ], 201);
     }
 
-    public function deactivate(User $cashier): JsonResponse
+    public function deactivate(Request $request, User $cashier): JsonResponse
     {
-        $cashier = $this->cashiers->deactivate($cashier);
+        $cashier = $this->cashiers->deactivate($cashier, $request->user());
 
         return response()->json([
             'message' => 'Akun kasir berhasil dinonaktifkan.',
@@ -53,9 +53,9 @@ class CashierController extends Controller
         ]);
     }
 
-    public function reactivate(User $cashier): JsonResponse
+    public function reactivate(Request $request, User $cashier): JsonResponse
     {
-        $cashier = $this->cashiers->reactivate($cashier);
+        $cashier = $this->cashiers->reactivate($cashier, $request->user());
 
         return response()->json([
             'message' => 'Akun kasir berhasil diaktifkan.',
@@ -69,7 +69,7 @@ class CashierController extends Controller
             'password' => ['required', 'string', 'min:12', 'confirmed'],
         ]);
 
-        $this->cashiers->resetPassword($cashier, $validated['password']);
+        $this->cashiers->resetPassword($cashier, $validated['password'], $request->user());
 
         return response()->json([
             'message' => 'Password kasir berhasil direset.',
