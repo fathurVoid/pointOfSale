@@ -1,0 +1,168 @@
+name: pos-prod
+
+services:
+  # Pemeriksaan konfigurasi sekali jalan. db dan api tidak akan start jika konfigurasi tidak valid
+  # (APP_KEY bukan format Laravel, password database lemah/placeholder, cookie tidak aman di produksi).
+  preflight:
+    image: alpine:3.20
+    restart: "no"
+    network_mode: none
+    environment:
+      APP_KEY: ${APP_KEY:?Isi APP_KEY di .env.prod}
+      APP_DOMAIN: ${APP_DOMAIN:?Isi APP_DOMAIN di .env.prod}
+      APP_SCHEME: ${APP_SCHEME:-https}
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env.prod}
+    command:
+      - sh
+      - -c
+      - |
+        fail() { echo "KONFIGURASI TIDAK VALID: $$1" >&2; exit 1; }
+        echo "$$APP_KEY" | grep -Eq '^base64:[A-Za-z0-9+/]{43}=$$' \
+          || fail "APP_KEY harus berformat Laravel (base64: diikuti 44 karakter). Buat dengan: echo \"base64:\$$(openssl rand -base64 32)\""
+        [ "$${#POSTGRES_PASSWORD}" -ge 16 ] \
+          || fail "POSTGRES_PASSWORD minimal 16 karakter."
+        if echo "$$POSTGRES_PASSWORD" | grep -Eiq 'ganti|change|password|example|contoh'; then
+          fail "POSTGRES_PASSWORD masih berupa placeholder."
+        fi
+        echo "$$APP_DOMAIN" | grep -Eq '^[A-Za-z0-9.-]+(:[0-9]+)?$$' \
+          || fail "APP_DOMAIN harus berupa nama host saja, tanpa https:// atau garis miring."
+        if [ "$$APP_SCHEME" = "https" ]; then
+          [ "$$SESSION_SECURE_COOKIE" = "true" ] \
+            || fail "APP_SCHEME=https mensyaratkan SESSION_SECURE_COOKIE=true."
+        elif [ "$$APP_SCHEME" = "http" ]; then
+          case "$$APP_DOMAIN" in
+            localhost|localhost:*|127.0.0.1|127.0.0.1:*) ;;
+            *) fail "APP_SCHEME=http hanya untuk uji lokal (localhost). Produksi wajib https." ;;
+          esac
+        else
+          fail "APP_SCHEME harus https atau http."
+        fi
+        echo "Konfigurasi valid."
+
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-pos}
+      POSTGRES_USER: ${POSTGRES_USER:-pos}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env.prod}
+    volumes:
+      - db_data:/var/lib/postgresql
+    networks:
+      - pos_network
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile.prod
+    restart: unless-stopped
+    environment:
+      APP_NAME: POS
+      APP_ENV: production
+      APP_DEBUG: "false"
+      APP_KEY: ${APP_KEY:?Isi APP_KEY di .env.prod}
+      APP_URL: ${APP_SCHEME:-https}://${APP_DOMAIN:?Isi APP_DOMAIN di .env.prod}
+      FRONTEND_URL: ${APP_SCHEME:-https}://${APP_DOMAIN}
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: warning
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: ${POSTGRES_DB:-pos}
+      DB_USERNAME: ${POSTGRES_USER:-pos}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Isi POSTGRES_PASSWORD di .env.prod}
+      SESSION_DRIVER: database
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+      SANCTUM_STATEFUL_DOMAINS: ${APP_DOMAIN}
+      CORS_ALLOWED_ORIGINS: ${APP_SCHEME:-https}://${APP_DOMAIN}
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      PHP_CLI_SERVER_WORKERS: "4"
+      # Hanya kontainer web (Caddy, alamat tetap) yang dipercaya meneruskan X-Forwarded-*.
+      TRUSTED_PROXIES: ${WEB_IPV4:?Isi WEB_IPV4 di .env.prod}
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+    networks:
+      - pos_network
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/caddy/Dockerfile
+    restart: unless-stopped
+    environment:
+      # Satu-satunya klien yang dipercaya Caddy untuk X-Forwarded-* (kontainer cloudflared).
+      CLOUDFLARED_IPV4: ${CLOUDFLARED_IPV4:-127.0.0.1}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      pos_network:
+        ipv4_address: ${WEB_IPV4:?Isi WEB_IPV4 di .env.prod}
+
+  # Hanya aktif dengan --profile tunnel. Gagal dengan pesan jelas jika TUNNEL_TOKEN kosong,
+  # tanpa memblokir deployment yang berjalan tanpa tunnel.
+  tunnel-token-check:
+    image: alpine:3.20
+    profiles: ["tunnel"]
+    restart: "no"
+    network_mode: none
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    command:
+      - sh
+      - -c
+      - |
+        if [ -z "$$TUNNEL_TOKEN" ]; then
+          echo "ERROR: TUNNEL_TOKEN kosong. Isi TUNNEL_TOKEN di .env.prod atau jalankan tanpa --profile tunnel." >&2
+          exit 1
+        fi
+        echo "TUNNEL_TOKEN terisi."
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      tunnel-token-check:
+        condition: service_completed_successfully
+      web:
+        condition: service_started
+    networks:
+      pos_network:
+        ipv4_address: ${CLOUDFLARED_IPV4:-172.28.50.11}
+
+volumes:
+  db_data:
+
+networks:
+  pos_network:
+    driver: bridge
+    ipam:
+      config:
+        # Koordinasikan dengan pemilik VPS agar tidak bentrok dengan jaringan lain di server.
+        - subnet: ${POS_SUBNET:?Isi POS_SUBNET di .env.prod}
