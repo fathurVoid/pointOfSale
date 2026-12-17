@@ -214,96 +214,120 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <p className="text-xs text-slate-400">Produk Aktif</p>
-          <p className="mt-1 text-2xl font-semibold text-emerald-400">{meta.active}</p>
-        </div>
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-          <p className="text-xs text-slate-400">Stok Menipis</p>
-          <p className="mt-1 text-2xl font-semibold text-amber-400">{meta.low_stock}</p>
-        </div>
-        {isOwner && (
-          <>
-            <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-              <p className="text-xs text-slate-400">Produk Arsip</p>
-              <p className="mt-1 text-2xl font-semibold text-slate-300">{meta.archived}</p>
-            </div>
-            <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-              <p className="text-xs text-slate-400">Total Katalog</p>
-              <p className="mt-1 text-2xl font-semibold text-blue-400">{meta.total}</p>
-            </div>
-          </>
-        )}
-      </div>
-
-      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-6">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-slate-100">Katalog Produk</h2>
-            <p className="text-xs text-slate-400">
-              {isOwner
-                ? 'Kelola harga modal, harga jual, SKU, batas stok minimum, dan status arsip produk.'
-                : 'Daftar produk aktif beserta harga jual dan ketersediaan stok terkini.'}
+    <div className="space-y-5">
+      <header className="rounded-kasirna-lg border border-kasirna-border bg-kasirna-panel px-4 py-4 sm:px-5 sm:py-5">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-kasirna-accent">
+              Manajemen
+            </p>
+            <h2 className="mt-2 text-2xl font-semibold tracking-tight text-kasirna-text sm:text-3xl">
+              Produk
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm text-kasirna-text-secondary">
+              Pantau katalog, harga, dan ketersediaan stok produk.
             </p>
           </div>
-
           {isOwner && (
             <button
               type="button"
               onClick={openCreateModal}
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-500"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-kasirna-md bg-kasirna-accent px-4 py-2.5 text-sm font-semibold text-kasirna-bg transition-opacity hover:opacity-90"
             >
               + Tambah Produk
             </button>
           )}
         </div>
+      </header>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => {
-              setLoading(true)
-              setSearch(e.target.value)
-            }}
-            placeholder="Cari nama produk atau SKU..."
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
-          />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <div className="min-w-0 rounded-kasirna-lg border border-kasirna-border bg-kasirna-panel p-4">
+          <p className="text-xs text-kasirna-text-muted">Produk Aktif</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-kasirna-success">{meta.active}</p>
+        </div>
+        <div className="min-w-0 rounded-kasirna-lg border border-kasirna-border bg-kasirna-panel p-4">
+          <p className="text-xs text-kasirna-text-muted">Stok Menipis</p>
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-kasirna-warning">{meta.low_stock}</p>
+        </div>
+        {isOwner && (
+          <>
+            <div className="min-w-0 rounded-kasirna-lg border border-kasirna-border bg-kasirna-panel p-4">
+              <p className="text-xs text-kasirna-text-muted">Produk Arsip</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-kasirna-text-secondary">{meta.archived}</p>
+            </div>
+            <div className="min-w-0 rounded-kasirna-lg border border-kasirna-border bg-kasirna-panel p-4">
+              <p className="text-xs text-kasirna-text-muted">Total Katalog</p>
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-kasirna-text">{meta.total}</p>
+            </div>
+          </>
+        )}
+      </div>
 
-          <select
-            value={categoryFilter}
-            onChange={(e) => {
-              setLoading(true)
-              setCategoryFilter(e.target.value)
-            }}
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
-          >
-            <option value="">Semua Kategori</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.id}>
-                {cat.name}
-              </option>
-            ))}
-          </select>
+      <section className="min-w-0 rounded-kasirna-lg border border-kasirna-border bg-kasirna-panel p-4 sm:p-5">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <h3 className="text-base font-semibold text-kasirna-text sm:text-lg">Katalog Produk</h3>
+            <p className="mt-1 text-xs text-kasirna-text-muted">
+              {isOwner
+                ? 'Kelola harga modal, harga jual, SKU, batas stok minimum, dan status arsip produk.'
+                : 'Daftar produk aktif beserta harga jual dan ketersediaan stok terkini.'}
+            </p>
+          </div>
+        </div>
 
-          {isOwner && (
-            <select
-              value={statusFilter}
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="block min-w-0">
+            <span className="sr-only">Cari nama produk atau SKU</span>
+            <input
+              type="search"
+              value={search}
               onChange={(e) => {
                 setLoading(true)
-                setStatusFilter(e.target.value)
+                setSearch(e.target.value)
               }}
-              className="rounded-lg border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
+              placeholder="Cari nama produk atau SKU..."
+              className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 text-sm text-kasirna-text placeholder:text-kasirna-text-muted transition-colors focus:border-kasirna-accent"
+            />
+          </label>
+
+          <label className="block min-w-0">
+            <span className="sr-only">Filter kategori</span>
+            <select
+              value={categoryFilter}
+              onChange={(e) => {
+                setLoading(true)
+                setCategoryFilter(e.target.value)
+              }}
+              className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 text-sm text-kasirna-text transition-colors focus:border-kasirna-accent"
             >
-              <option value="all">Semua Status</option>
-              <option value="active">Aktif Saja</option>
-              <option value="archived">Diarsipkan</option>
+              <option value="">Semua Kategori</option>
+              {categories.map((cat) => (
+                <option key={cat.id} value={cat.id}>
+                  {cat.name}
+                </option>
+              ))}
             </select>
+          </label>
+
+          {isOwner && (
+            <label className="block min-w-0">
+              <span className="sr-only">Filter status produk</span>
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setLoading(true)
+                  setStatusFilter(e.target.value)
+                }}
+                className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 text-sm text-kasirna-text transition-colors focus:border-kasirna-accent"
+              >
+                <option value="all">Semua Status</option>
+                <option value="active">Aktif Saja</option>
+                <option value="archived">Diarsipkan</option>
+              </select>
+            </label>
           )}
 
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-slate-800 bg-slate-950 px-3.5 py-2 text-sm text-slate-300">
+          <label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 text-sm text-kasirna-text-secondary">
             <input
               type="checkbox"
               checked={lowStockOnly}
@@ -311,7 +335,7 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
                 setLoading(true)
                 setLowStockOnly(e.target.checked)
               }}
-              className="h-4 w-4 rounded border-slate-600 accent-amber-500"
+              className="h-4 w-4 accent-kasirna-accent"
             />
             <span>Hanya stok menipis</span>
           </label>
@@ -320,39 +344,39 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
         {feedback.text && (
           <div
             role="alert"
-            className={`mt-4 rounded-lg border px-4 py-3 text-sm ${
+            className={`mt-4 rounded-kasirna-md border px-4 py-3 text-sm ${
               feedback.type === 'error'
-                ? 'border-red-800/70 bg-red-950/60 text-red-300'
-                : 'border-emerald-800/70 bg-emerald-950/60 text-emerald-300'
+                ? 'border-kasirna-danger/40 bg-kasirna-danger/10 text-kasirna-danger'
+                : 'border-kasirna-success/40 bg-kasirna-success/10 text-kasirna-success'
             }`}
           >
             {feedback.text}
           </div>
         )}
 
-        <div className="mt-5 overflow-x-auto">
+        <div className="mt-5 hidden overflow-x-auto lg:block">
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-slate-800 text-xs uppercase text-slate-400">
-                <th className="pb-3 pr-4">SKU & Produk</th>
-                <th className="pb-3 pr-4">Kategori</th>
-                {isOwner && <th className="pb-3 pr-4 text-right">Harga Modal</th>}
-                <th className="pb-3 pr-4 text-right">Harga Jual</th>
-                <th className="pb-3 pr-4 text-center">Stok</th>
-                <th className="pb-3 pr-4 text-center">Status</th>
-                {isOwner && <th className="pb-3 text-right">Aksi</th>}
+              <tr className="border-b border-kasirna-border text-[11px] uppercase tracking-[0.06em] text-kasirna-text-muted">
+                <th className="pb-3 pr-4 font-semibold">SKU & Produk</th>
+                <th className="pb-3 pr-4 font-semibold">Kategori</th>
+                {isOwner && <th className="pb-3 pr-4 text-right font-semibold">Harga Modal</th>}
+                <th className="pb-3 pr-4 text-right font-semibold">Harga Jual</th>
+                <th className="pb-3 pr-4 text-center font-semibold">Stok</th>
+                <th className="pb-3 pr-4 text-center font-semibold">Status</th>
+                {isOwner && <th className="pb-3 text-right font-semibold">Aksi</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/80">
+            <tbody className="divide-y divide-kasirna-border">
               {loading ? (
                 <tr>
-                  <td colSpan={isOwner ? 7 : 5} className="py-8 text-center text-slate-400">
+                  <td colSpan={isOwner ? 7 : 5} className="py-8 text-center text-sm text-kasirna-text-muted">
                     Memuat data produk...
                   </td>
                 </tr>
               ) : products.length === 0 ? (
                 <tr>
-                  <td colSpan={isOwner ? 7 : 5} className="py-8 text-center text-slate-400">
+                  <td colSpan={isOwner ? 7 : 5} className="py-8 text-center text-sm text-kasirna-text-muted">
                     Tidak ada produk yang cocok dengan filter.
                   </td>
                 </tr>
@@ -362,28 +386,28 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
                     product.is_active && product.stock_quantity <= product.minimum_stock
 
                   return (
-                    <tr key={product.id} className="hover:bg-slate-800/30">
+                    <tr key={product.id} className="transition-colors hover:bg-kasirna-raised/50">
                       <td className="py-3.5 pr-4">
-                        <div className="font-medium text-slate-100">{product.name}</div>
-                        <div className="font-mono text-xs text-slate-400">{product.sku}</div>
+                        <div className="break-words font-semibold text-kasirna-text">{product.name}</div>
+                        <div className="mt-0.5 font-kasirna-mono text-xs text-kasirna-text-muted">{product.sku}</div>
                       </td>
-                      <td className="py-3.5 pr-4 text-slate-300">
+                      <td className="py-3.5 pr-4 text-kasirna-text-secondary">
                         {product.category?.name ?? '-'}
                       </td>
                       {isOwner && (
-                        <td className="py-3.5 pr-4 text-right text-slate-400">
+                        <td className="whitespace-nowrap py-3.5 pr-4 text-right tabular-nums text-kasirna-text-muted">
                           {formatRupiah(product.cost_price)}
                         </td>
                       )}
-                      <td className="py-3.5 pr-4 text-right font-medium text-slate-100">
+                      <td className="whitespace-nowrap py-3.5 pr-4 text-right font-semibold tabular-nums text-kasirna-text">
                         {formatRupiah(product.selling_price)}
                       </td>
                       <td className="whitespace-nowrap py-3.5 pr-4 text-center">
                         <span
-                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium tabular-nums ${
                             isLowStock
-                              ? 'bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/40'
-                              : 'bg-slate-800 text-slate-200'
+                              ? 'border-kasirna-warning/40 bg-kasirna-warning/10 text-kasirna-warning'
+                              : 'border-kasirna-border bg-kasirna-raised text-kasirna-text-secondary'
                           }`}
                         >
                           {product.stock_quantity} {product.unit}
@@ -392,38 +416,40 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
                       </td>
                       <td className="py-3.5 pr-4 text-center">
                         <span
-                          className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-medium ${
                             product.is_active
-                              ? 'bg-emerald-500/15 text-emerald-300'
-                              : 'bg-slate-800 text-slate-400'
+                              ? 'border-kasirna-success/40 bg-kasirna-success/10 text-kasirna-success'
+                              : 'border-kasirna-border bg-kasirna-raised text-kasirna-text-muted'
                           }`}
                         >
                           {product.is_active ? 'Aktif' : 'Arsip'}
                         </span>
                       </td>
                       {isOwner && (
-                        <td className="space-x-2 whitespace-nowrap py-3.5 text-right">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(product)}
-                            className="rounded-md border border-slate-700 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-800"
-                          >
-                            Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleToggleActive(product)}
-                            className="rounded-md border border-amber-700/70 px-2.5 py-1 text-xs font-medium text-amber-300 hover:bg-amber-950/60"
-                          >
-                            {product.is_active ? 'Arsipkan' : 'Aktifkan'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(product)}
-                            className="rounded-md border border-red-800/70 px-2.5 py-1 text-xs font-medium text-red-300 hover:bg-red-950/60"
-                          >
-                            Hapus
-                          </button>
+                        <td className="py-3.5 text-right">
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(product)}
+                              className="inline-flex min-h-11 items-center justify-center rounded-kasirna-md border border-kasirna-border bg-kasirna-raised px-3 py-2 text-xs font-medium text-kasirna-text transition-colors hover:border-kasirna-text-muted/60"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleActive(product)}
+                              className="inline-flex min-h-11 items-center justify-center rounded-kasirna-md border border-kasirna-warning/40 bg-kasirna-warning/10 px-3 py-2 text-xs font-medium text-kasirna-warning transition-colors hover:bg-kasirna-warning hover:text-kasirna-bg"
+                            >
+                              {product.is_active ? 'Arsipkan' : 'Aktifkan'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(product)}
+                              className="inline-flex min-h-11 items-center justify-center rounded-kasirna-md border border-kasirna-danger/40 bg-kasirna-danger/10 px-3 py-2 text-xs font-medium text-kasirna-danger transition-colors hover:bg-kasirna-danger hover:text-kasirna-bg"
+                            >
+                              Hapus
+                            </button>
+                          </div>
                         </td>
                       )}
                     </tr>
@@ -433,19 +459,128 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
             </tbody>
           </table>
         </div>
+
+        <div className="mt-5 space-y-3 lg:hidden">
+          {loading ? (
+            <p className="rounded-kasirna-md border border-dashed border-kasirna-border bg-kasirna-bg/40 px-4 py-8 text-center text-sm text-kasirna-text-muted">
+              Memuat data produk...
+            </p>
+          ) : products.length === 0 ? (
+            <p className="rounded-kasirna-md border border-dashed border-kasirna-border bg-kasirna-bg/40 px-4 py-8 text-center text-sm text-kasirna-text-muted">
+              Tidak ada produk yang cocok dengan filter.
+            </p>
+          ) : (
+            products.map((product) => {
+              const isLowStock =
+                product.is_active && product.stock_quantity <= product.minimum_stock
+
+              return (
+                <article
+                  key={product.id}
+                  className="min-w-0 rounded-kasirna-md border border-kasirna-border bg-kasirna-raised/60 p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h4 className="break-words text-sm font-semibold leading-snug text-kasirna-text">
+                        {product.name}
+                      </h4>
+                      <p className="mt-1 break-all font-kasirna-mono text-xs text-kasirna-text-muted">
+                        {product.sku}
+                      </p>
+                    </div>
+                    <span
+                      className={`inline-flex shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-medium ${
+                        product.is_active
+                          ? 'border-kasirna-success/40 bg-kasirna-success/10 text-kasirna-success'
+                          : 'border-kasirna-border bg-kasirna-panel text-kasirna-text-muted'
+                      }`}
+                    >
+                      {product.is_active ? 'Aktif' : 'Arsip'}
+                    </span>
+                  </div>
+
+                  <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+                    <div className="min-w-0">
+                      <dt className="text-[11px] uppercase tracking-[0.06em] text-kasirna-text-muted">Kategori</dt>
+                      <dd className="mt-0.5 break-words text-kasirna-text-secondary">
+                        {product.category?.name ?? '-'}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[11px] uppercase tracking-[0.06em] text-kasirna-text-muted">Stok</dt>
+                      <dd className="mt-0.5">
+                        <span
+                          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium tabular-nums ${
+                            isLowStock
+                              ? 'border-kasirna-warning/40 bg-kasirna-warning/10 text-kasirna-warning'
+                              : 'border-kasirna-border bg-kasirna-panel text-kasirna-text-secondary'
+                          }`}
+                        >
+                          {product.stock_quantity} {product.unit}
+                          {isLowStock ? ' • Menipis' : ''}
+                        </span>
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[11px] uppercase tracking-[0.06em] text-kasirna-text-muted">Harga Jual</dt>
+                      <dd className="mt-0.5 font-semibold tabular-nums text-kasirna-text">
+                        {formatRupiah(product.selling_price)}
+                      </dd>
+                    </div>
+                    {isOwner && (
+                      <div className="min-w-0">
+                        <dt className="text-[11px] uppercase tracking-[0.06em] text-kasirna-text-muted">Harga Modal</dt>
+                        <dd className="mt-0.5 tabular-nums text-kasirna-text-muted">
+                          {formatRupiah(product.cost_price)}
+                        </dd>
+                      </div>
+                    )}
+                  </dl>
+
+                  {isOwner && (
+                    <div className="mt-4 grid grid-cols-2 gap-2 border-t border-kasirna-border pt-3 sm:flex sm:flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(product)}
+                        className="inline-flex min-h-11 items-center justify-center rounded-kasirna-md border border-kasirna-border bg-kasirna-panel px-3 py-2 text-xs font-medium text-kasirna-text transition-colors hover:border-kasirna-text-muted/60"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleActive(product)}
+                        className="inline-flex min-h-11 items-center justify-center rounded-kasirna-md border border-kasirna-warning/40 bg-kasirna-warning/10 px-3 py-2 text-xs font-medium text-kasirna-warning transition-colors hover:bg-kasirna-warning hover:text-kasirna-bg"
+                      >
+                        {product.is_active ? 'Arsipkan' : 'Aktifkan'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(product)}
+                        className="col-span-2 inline-flex min-h-11 items-center justify-center rounded-kasirna-md border border-kasirna-danger/40 bg-kasirna-danger/10 px-3 py-2 text-xs font-medium text-kasirna-danger transition-colors hover:bg-kasirna-danger hover:text-kasirna-bg sm:col-span-1"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  )}
+                </article>
+              )
+            })
+          )}
+        </div>
       </section>
 
       {modalOpen && isOwner && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-slate-100">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm sm:items-center">
+          <div className="my-auto max-h-[calc(100vh-2rem)] w-full max-w-lg overflow-y-auto rounded-kasirna-lg border border-kasirna-border bg-kasirna-panel p-4 shadow-2xl sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <h3 className="text-lg font-semibold text-kasirna-text">
                 {editingProduct ? 'Edit Produk' : 'Tambah Produk Baru'}
               </h3>
               <button
                 type="button"
+                aria-label="Tutup dialog"
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg px-2 py-1 text-sm text-slate-400 hover:bg-slate-800 hover:text-slate-200"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-kasirna-md text-sm text-kasirna-text-muted transition-colors hover:bg-kasirna-raised hover:text-kasirna-text"
               >
                 ✕
               </button>
@@ -454,7 +589,7 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
             <form onSubmit={handleSaveProduct} className="mt-4 space-y-4">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="prod-sku" className="mb-1 block text-xs text-slate-300">
+                  <label htmlFor="prod-sku" className="mb-1.5 block text-xs font-medium text-kasirna-text-secondary">
                     Kode SKU *
                   </label>
                   <input
@@ -465,12 +600,12 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
                     value={form.sku}
                     onChange={(e) => setForm({ ...form, sku: e.target.value })}
                     placeholder="MIN-001"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm uppercase text-slate-100 outline-none focus:border-blue-500"
+                    className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 font-kasirna-mono text-sm uppercase text-kasirna-text transition-colors focus:border-kasirna-accent"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="prod-category" className="mb-1 block text-xs text-slate-300">
+                  <label htmlFor="prod-category" className="mb-1.5 block text-xs font-medium text-kasirna-text-secondary">
                     Kategori *
                   </label>
                   <select
@@ -478,7 +613,7 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
                     required
                     value={form.category_id}
                     onChange={(e) => setForm({ ...form, category_id: e.target.value })}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
+                    className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 text-sm text-kasirna-text transition-colors focus:border-kasirna-accent"
                   >
                     <option value="" disabled>
                       Pilih kategori
@@ -493,7 +628,7 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
               </div>
 
               <div>
-                <label htmlFor="prod-name" className="mb-1 block text-xs text-slate-300">
+                <label htmlFor="prod-name" className="mb-1.5 block text-xs font-medium text-kasirna-text-secondary">
                   Nama Produk *
                 </label>
                 <input
@@ -504,13 +639,13 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                   placeholder="Air Mineral Botol 600ml"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
+                  className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 text-sm text-kasirna-text transition-colors focus:border-kasirna-accent"
                 />
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="prod-cost" className="mb-1 block text-xs text-slate-300">
+                  <label htmlFor="prod-cost" className="mb-1.5 block text-xs font-medium text-kasirna-text-secondary">
                     Harga Modal (Rp) *
                   </label>
                   <input
@@ -521,12 +656,12 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
                     required
                     value={form.cost_price}
                     onChange={(e) => setForm({ ...form, cost_price: e.target.value })}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
+                    className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 text-sm text-kasirna-text transition-colors focus:border-kasirna-accent"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="prod-sell" className="mb-1 block text-xs text-slate-300">
+                  <label htmlFor="prod-sell" className="mb-1.5 block text-xs font-medium text-kasirna-text-secondary">
                     Harga Jual (Rp) *
                   </label>
                   <input
@@ -537,14 +672,14 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
                     required
                     value={form.selling_price}
                     onChange={(e) => setForm({ ...form, selling_price: e.target.value })}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
+                    className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 text-sm text-kasirna-text transition-colors focus:border-kasirna-accent"
                   />
                 </div>
               </div>
 
               <div className="grid gap-4 sm:grid-cols-3">
                 <div>
-                  <label htmlFor="prod-unit" className="mb-1 block text-xs text-slate-300">
+                  <label htmlFor="prod-unit" className="mb-1.5 block text-xs font-medium text-kasirna-text-secondary">
                     Satuan *
                   </label>
                   <input
@@ -555,12 +690,12 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
                     value={form.unit}
                     onChange={(e) => setForm({ ...form, unit: e.target.value })}
                     placeholder="pcs / botol"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
+                    className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 text-sm text-kasirna-text transition-colors focus:border-kasirna-accent"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="prod-min" className="mb-1 block text-xs text-slate-300">
+                  <label htmlFor="prod-min" className="mb-1.5 block text-xs font-medium text-kasirna-text-secondary">
                     Stok Minimum *
                   </label>
                   <input
@@ -570,12 +705,12 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
                     required
                     value={form.minimum_stock}
                     onChange={(e) => setForm({ ...form, minimum_stock: e.target.value })}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-blue-500"
+                    className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 text-sm text-kasirna-text transition-colors focus:border-kasirna-accent"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="prod-stock" className="mb-1 block text-xs text-slate-300">
+                  <label htmlFor="prod-stock" className="mb-1.5 block text-xs font-medium text-kasirna-text-secondary">
                     {editingProduct ? 'Stok Saat Ini' : 'Stok Awal'}
                   </label>
                   <input
@@ -585,35 +720,38 @@ export default function ProductManager({ isOwner, categoriesRefreshKey }) {
                     disabled={Boolean(editingProduct)}
                     value={form.stock_quantity}
                     onChange={(e) => setForm({ ...form, stock_quantity: e.target.value })}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none focus:border-blue-500 disabled:opacity-50"
+                    className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2 text-sm text-kasirna-text transition-colors focus:border-kasirna-accent disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </div>
               </div>
 
               {editingProduct && (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs leading-relaxed text-kasirna-text-muted">
                   Perubahan jumlah stok dilakukan melalui menu Manajemen Stok agar setiap mutasi tercatat di log.
                 </p>
               )}
 
               {formError && (
-                <p role="alert" className="text-sm text-red-400">
+                <p
+                  role="alert"
+                  className="rounded-kasirna-md border border-kasirna-danger/40 bg-kasirna-danger/10 px-3 py-2.5 text-sm text-kasirna-danger"
+                >
                   {formError}
                 </p>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
+                  className="inline-flex min-h-11 items-center justify-center rounded-kasirna-md border border-kasirna-border bg-kasirna-raised px-4 py-2 text-sm font-medium text-kasirna-text transition-colors hover:border-kasirna-text-muted/60"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-500 disabled:opacity-60"
+                  className="inline-flex min-h-11 items-center justify-center rounded-kasirna-md bg-kasirna-accent px-4 py-2 text-sm font-semibold text-kasirna-bg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {submitting ? 'Menyimpan...' : 'Simpan Produk'}
                 </button>

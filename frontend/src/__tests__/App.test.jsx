@@ -141,7 +141,7 @@ describe("App expired session handling", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Sign in" }),
+      await screen.findByRole("heading", { name: "Masuk" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(
       /Sesi Anda telah berakhir/i,
@@ -181,7 +181,7 @@ describe("App expired session handling", () => {
     );
 
     expect(
-      await screen.findByRole("heading", { name: "Sign in" }),
+      await screen.findByRole("heading", { name: "Masuk" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(
       /Akun Anda telah dinonaktifkan/i,
@@ -229,7 +229,7 @@ describe("App expired session handling", () => {
       /Akses ditolak/i,
     );
     expect(
-      screen.queryByRole("heading", { name: "Sign in" }),
+      screen.queryByRole("heading", { name: "Masuk" }),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Kelola Kasir" }),

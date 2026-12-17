@@ -9,6 +9,15 @@ import TransactionHistoryPage from "./pages/TransactionHistoryPage";
 import OwnerCancellationApprovalPage from "./pages/OwnerCancellationApprovalPage";
 import CashierManagementPage from "./pages/CashierManagementPage";
 
+const navButtonBase =
+  "flex w-full items-center rounded-kasirna-sm border px-3 py-2 text-left text-sm font-medium transition-colors";
+const navButtonActive =
+  "border-kasirna-border bg-kasirna-elevated text-kasirna-text shadow-[inset_2px_0_0_0_var(--color-kasirna-accent)]";
+const navButtonInactive =
+  "border-transparent text-kasirna-text-secondary hover:border-kasirna-border hover:bg-kasirna-raised hover:text-kasirna-text";
+const navGroupLabel =
+  "mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-kasirna-text-muted";
+
 /**
  * Owner-only render guard for the cashier management tab. Kept as a small
  * component so the guard can be verified independently of navigation state.
@@ -240,7 +249,7 @@ export default function App() {
 
   if (loading) {
     return (
-      <main className="grid min-h-screen place-items-center bg-slate-950 text-slate-300">
+      <main className="grid min-h-screen place-items-center bg-kasirna-bg text-kasirna-text-secondary">
         Memeriksa sesi...
       </main>
     );
@@ -250,239 +259,335 @@ export default function App() {
     const isOwner = user.role === "owner";
 
     return (
-      <div className="min-h-screen bg-slate-950 text-slate-100">
-        <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur">
-          <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 font-bold text-white">
-                POS
+      <div className="min-h-screen bg-kasirna-bg text-kasirna-text">
+        <header className="sticky top-0 z-30 border-b border-kasirna-border bg-kasirna-panel lg:pl-64">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 lg:px-8">
+            <div className="flex min-w-0 items-center gap-2.5 lg:hidden">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-kasirna-md border border-kasirna-border bg-kasirna-text p-1">
+                <img
+                  src="/kasirna-logo.png"
+                  alt=""
+                  width="64"
+                  height="64"
+                  className="h-full w-full object-contain"
+                />
               </div>
-              <div>
-                <h1 className="text-base font-semibold leading-tight text-slate-100">
-                  Point of Sale System
+              <div className="min-w-0">
+                <h1 className="truncate text-sm font-semibold leading-tight text-kasirna-text">
+                  Kasirna
                 </h1>
-                <p className="text-xs text-slate-400">
-                  {user.name} •{" "}
-                  <span className="uppercase text-blue-400">{user.role}</span>
+                <p className="truncate text-[10px] leading-tight text-kasirna-text-muted">
+                  Point of Sale Application
                 </p>
               </div>
             </div>
 
-            <nav className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setActiveTab("dashboard")}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                  activeTab === "dashboard"
-                    ? "bg-blue-600 text-white"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-              >
-                Dashboard
-              </button>
-              {isOwner && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("reports")}
-                  className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                    activeTab === "reports"
-                      ? "bg-blue-600 text-white"
-                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                  }`}
-                >
-                  Laporan
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setActiveTab("pos")}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                  activeTab === "pos"
-                    ? "bg-blue-600 text-white"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-              >
-                Kasir / Transaksi
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("history")}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                  activeTab === "history"
-                    ? "bg-blue-600 text-white"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-              >
-                Riwayat Transaksi
-              </button>
-              {isOwner && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("cancellations")}
-                  className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                    activeTab === "cancellations"
-                      ? "bg-blue-600 text-white"
-                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                  }`}
-                >
-                  Pembatalan
-                </button>
-              )}
-              {isOwner && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("cashiers")}
-                  className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                    activeTab === "cashiers"
-                      ? "bg-blue-600 text-white"
-                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                  }`}
-                >
-                  Kelola Kasir
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setActiveTab("products")}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                  activeTab === "products"
-                    ? "bg-blue-600 text-white"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-              >
-                Produk
-              </button>
-              {isOwner && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("stock")}
-                  className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                    activeTab === "stock"
-                      ? "bg-blue-600 text-white"
-                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                  }`}
-                >
-                  Stok
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setActiveTab("categories")}
-                className={`rounded-lg px-4 py-2 text-sm font-medium transition ${
-                  activeTab === "categories"
-                    ? "bg-blue-600 text-white"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-              >
-                Kategori
-              </button>
+            <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-3">
+              <div className="min-w-0 text-right">
+                <p className="truncate text-sm font-medium leading-tight text-kasirna-text">
+                  {user.name} <span className="text-kasirna-text-muted">•</span>{" "}
+                  <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-kasirna-text-secondary">
+                    {user.role}
+                  </span>
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="ml-2 rounded-lg border border-red-500/40 bg-red-600/20 px-4 py-2 text-sm font-medium text-red-300 hover:bg-red-600 hover:text-white"
+                className="rounded-kasirna-sm border border-kasirna-danger/40 px-3 py-1.5 text-sm font-medium text-kasirna-danger transition-colors hover:border-kasirna-danger hover:bg-kasirna-danger/10"
               >
                 Logout
               </button>
-            </nav>
+            </div>
           </div>
         </header>
 
-        <main className="mx-auto max-w-7xl px-4 py-6">
-          {error && (
-            <p role="alert" className="mb-4 text-sm text-red-400">
-              {error}
-            </p>
-          )}
+        <aside className="border-b border-kasirna-border bg-kasirna-panel lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-b-0">
+          <div className="hidden items-center gap-3 border-b border-kasirna-border px-5 py-4 lg:flex">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-kasirna-md border border-kasirna-border bg-kasirna-text p-1">
+              <img
+                src="/kasirna-logo.png"
+                alt=""
+                width="64"
+                height="64"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <div className="min-w-0">
+              <h1 className="truncate text-base font-semibold leading-tight text-kasirna-text">
+                Kasirna
+              </h1>
+              <p className="truncate text-[11px] leading-tight text-kasirna-text-muted">
+                Point of Sale Application
+              </p>
+            </div>
+          </div>
 
-          {activeTab === "dashboard" && (
-            <ReportingPage
-              user={user}
-              mode="dashboard"
-              onPos={() => setActiveTab("pos")}
-            />
-          )}
+          <nav
+            aria-label="Navigasi utama"
+            className="grid gap-4 px-3 py-4 sm:grid-cols-2 lg:flex-1 lg:block lg:space-y-5 lg:overflow-y-auto"
+          >
+            <div role="group" aria-labelledby="nav-group-operasional">
+              <p id="nav-group-operasional" className={navGroupLabel}>
+                Operasional
+              </p>
+              <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1 lg:gap-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("dashboard")}
+                  aria-current={activeTab === "dashboard" ? "page" : undefined}
+                  className={`${navButtonBase} ${
+                    activeTab === "dashboard"
+                      ? navButtonActive
+                      : navButtonInactive
+                  }`}
+                >
+                  Dashboard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("pos")}
+                  aria-current={activeTab === "pos" ? "page" : undefined}
+                  className={`${navButtonBase} ${
+                    activeTab === "pos" ? navButtonActive : navButtonInactive
+                  }`}
+                >
+                  Kasir / Transaksi
+                </button>
+              </div>
+            </div>
 
-          {activeTab === "reports" && isOwner && (
-            <ReportingPage
-              user={user}
-              mode="reports"
-              onPos={() => setActiveTab("pos")}
-            />
-          )}
+            <div role="group" aria-labelledby="nav-group-catatan">
+              <p id="nav-group-catatan" className={navGroupLabel}>
+                Catatan
+              </p>
+              <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1 lg:gap-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("history")}
+                  aria-current={activeTab === "history" ? "page" : undefined}
+                  className={`${navButtonBase} ${
+                    activeTab === "history"
+                      ? navButtonActive
+                      : navButtonInactive
+                  }`}
+                >
+                  Riwayat Transaksi
+                </button>
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("reports")}
+                    aria-current={activeTab === "reports" ? "page" : undefined}
+                    className={`${navButtonBase} ${
+                      activeTab === "reports"
+                        ? navButtonActive
+                        : navButtonInactive
+                    }`}
+                  >
+                    Laporan
+                  </button>
+                )}
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("cancellations")}
+                    aria-current={
+                      activeTab === "cancellations" ? "page" : undefined
+                    }
+                    className={`${navButtonBase} ${
+                      activeTab === "cancellations"
+                        ? navButtonActive
+                        : navButtonInactive
+                    }`}
+                  >
+                    Pembatalan
+                  </button>
+                )}
+              </div>
+            </div>
 
-          {activeTab === "pos" && (
-            <CashierPosPage
-              products={products}
-              loadingProducts={loadingPosData}
-              onCheckoutSuccess={handleCheckoutSuccess}
-            />
-          )}
+            <div role="group" aria-labelledby="nav-group-manajemen">
+              <p id="nav-group-manajemen" className={navGroupLabel}>
+                Manajemen
+              </p>
+              <div className="grid grid-cols-2 gap-1.5 lg:grid-cols-1 lg:gap-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("products")}
+                  aria-current={activeTab === "products" ? "page" : undefined}
+                  className={`${navButtonBase} ${
+                    activeTab === "products"
+                      ? navButtonActive
+                      : navButtonInactive
+                  }`}
+                >
+                  Produk
+                </button>
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("stock")}
+                    aria-current={activeTab === "stock" ? "page" : undefined}
+                    className={`${navButtonBase} ${
+                      activeTab === "stock"
+                        ? navButtonActive
+                        : navButtonInactive
+                    }`}
+                  >
+                    Stok
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("categories")}
+                  aria-current={
+                    activeTab === "categories" ? "page" : undefined
+                  }
+                  className={`${navButtonBase} ${
+                    activeTab === "categories"
+                      ? navButtonActive
+                      : navButtonInactive
+                  }`}
+                >
+                  Kategori
+                </button>
+                {isOwner && (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("cashiers")}
+                    aria-current={activeTab === "cashiers" ? "page" : undefined}
+                    className={`${navButtonBase} ${
+                      activeTab === "cashiers"
+                        ? navButtonActive
+                        : navButtonInactive
+                    }`}
+                  >
+                    Kelola Kasir
+                  </button>
+                )}
+              </div>
+            </div>
+          </nav>
+        </aside>
 
-          {activeTab === "history" && (
-            <TransactionHistoryPage
-              transactions={transactions}
-              cashiers={cashiers}
-              filters={transactionFilters}
-              meta={transactionMeta}
-              loading={loadingPosData}
-              onFilterChange={handleFilterChange}
-              onPageChange={handlePageChange}
-              currentUser={user}
-              onCancellationRequested={fetchPosData}
-            />
-          )}
+        <div className="lg:pl-64">
+          <main className="mx-auto w-full max-w-[1480px] px-4 py-6 lg:px-8 lg:py-8">
+            {error && (
+              <p
+                role="alert"
+                className="mb-4 rounded-kasirna-md border border-kasirna-danger/40 bg-kasirna-danger/10 px-4 py-3 text-sm text-kasirna-danger"
+              >
+                {error}
+              </p>
+            )}
 
-          {activeTab === "cancellations" && isOwner && (
-            <OwnerCancellationApprovalPage onProcessed={fetchPosData} />
-          )}
+            {activeTab === "dashboard" && (
+              <ReportingPage
+                user={user}
+                mode="dashboard"
+                onPos={() => setActiveTab("pos")}
+              />
+            )}
 
-          {activeTab === "cashiers" && isOwner && (
-            <CashierManagementRoute
-              activeTab={activeTab}
-              isOwner={isOwner}
-              onUnauthorized={handleSessionExpired}
-            />
-          )}
+            {activeTab === "reports" && isOwner && (
+              <ReportingPage
+                user={user}
+                mode="reports"
+                onPos={() => setActiveTab("pos")}
+              />
+            )}
 
-          {activeTab === "products" && (
-            <ProductManager
-              isOwner={isOwner}
-              categoriesRefreshKey={categoriesRefreshKey}
-            />
-          )}
+            {activeTab === "pos" && (
+              <CashierPosPage
+                products={products}
+                loadingProducts={loadingPosData}
+                onCheckoutSuccess={handleCheckoutSuccess}
+              />
+            )}
 
-          {activeTab === "stock" && isOwner && <StockManager />}
+            {activeTab === "history" && (
+              <TransactionHistoryPage
+                transactions={transactions}
+                cashiers={cashiers}
+                filters={transactionFilters}
+                meta={transactionMeta}
+                loading={loadingPosData}
+                onFilterChange={handleFilterChange}
+                onPageChange={handlePageChange}
+                currentUser={user}
+                onCancellationRequested={fetchPosData}
+              />
+            )}
 
-          {activeTab === "categories" && (
-            <CategoryManager
-              isOwner={isOwner}
-              onCategoriesChanged={() =>
-                setCategoriesRefreshKey((prev) => prev + 1)
-              }
-            />
-          )}
-        </main>
+            {activeTab === "cancellations" && isOwner && (
+              <OwnerCancellationApprovalPage onProcessed={fetchPosData} />
+            )}
+
+            {activeTab === "cashiers" && isOwner && (
+              <CashierManagementRoute
+                activeTab={activeTab}
+                isOwner={isOwner}
+                onUnauthorized={handleSessionExpired}
+              />
+            )}
+
+            {activeTab === "products" && (
+              <ProductManager
+                isOwner={isOwner}
+                categoriesRefreshKey={categoriesRefreshKey}
+              />
+            )}
+
+            {activeTab === "stock" && isOwner && <StockManager />}
+
+            {activeTab === "categories" && (
+              <CategoryManager
+                isOwner={isOwner}
+                onCategoriesChanged={() =>
+                  setCategoriesRefreshKey((prev) => prev + 1)
+                }
+              />
+            )}
+          </main>
+        </div>
       </div>
     );
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-slate-950 px-4 text-slate-100">
-      <section className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
-        <div className="mb-8">
-          <p className="text-sm font-medium text-blue-400">
-            Point of Sale Management System
-          </p>
-          <h1 className="mt-3 text-3xl font-semibold">Sign in</h1>
-          <p className="mt-2 text-sm text-slate-400">
-            Sign in to access your account.
+    <main className="flex min-h-screen items-center justify-center bg-kasirna-bg px-4 py-8 text-kasirna-text">
+      <section className="w-full max-w-md rounded-kasirna-lg border border-kasirna-border bg-kasirna-panel p-6 shadow-2xl sm:p-8">
+        <div className="mb-7">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-kasirna-md border border-kasirna-border bg-kasirna-text p-1">
+              <img
+                src="/kasirna-logo.png"
+                alt="Kasirna"
+                width="64"
+                height="64"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-kasirna-accent">
+              SISTEM KASIR
+            </p>
+          </div>
+          <h1 className="mt-4 text-3xl font-semibold tracking-tight text-kasirna-text">
+            Masuk
+          </h1>
+          <p className="mt-2 text-sm text-kasirna-text-secondary">
+            Masuk untuk mengakses akun Anda.
           </p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label htmlFor="email" className="mb-2 block text-sm">
-              Email address
+            <label
+              htmlFor="email"
+              className="mb-1.5 block text-sm font-medium text-kasirna-text-secondary"
+            >
+              Alamat email
             </label>
             <input
               id="email"
@@ -491,13 +596,16 @@ export default function App() {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 outline-none focus:border-blue-500"
+              className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2.5 text-sm text-kasirna-text placeholder:text-kasirna-text-muted transition-colors focus:border-kasirna-accent"
               placeholder="name@example.com"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="mb-2 block text-sm">
+            <label
+              htmlFor="password"
+              className="mb-1.5 block text-sm font-medium text-kasirna-text-secondary"
+            >
               Password
             </label>
             <input
@@ -507,13 +615,16 @@ export default function App() {
               required
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-4 py-3 outline-none focus:border-blue-500"
-              placeholder="Enter your password"
+              className="min-h-11 w-full rounded-kasirna-md border border-kasirna-border bg-kasirna-bg px-3.5 py-2.5 text-sm text-kasirna-text placeholder:text-kasirna-text-muted transition-colors focus:border-kasirna-accent"
+              placeholder="Masukkan password"
             />
           </div>
 
           {error && (
-            <p role="alert" className="text-sm text-red-400">
+            <p
+              role="alert"
+              className="rounded-kasirna-md border border-kasirna-danger/40 bg-kasirna-danger/10 px-4 py-3 text-sm text-kasirna-danger"
+            >
               {error}
             </p>
           )}
@@ -521,9 +632,9 @@ export default function App() {
           <button
             type="submit"
             disabled={submitting}
-            className="w-full rounded-lg bg-blue-600 px-4 py-3 font-medium hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-kasirna-md bg-kasirna-accent px-4 py-2.5 text-sm font-semibold text-kasirna-bg transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {submitting ? "Signing in..." : "Sign in"}
+            {submitting ? "Sedang masuk..." : "Masuk"}
           </button>
         </form>
       </section>
