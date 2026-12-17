@@ -1,237 +1,313 @@
-# Point of Sale Management System
+# Kasirna — Point of Sale Management System
 
-> **Status proyek:** Tahap 2 — Scaffolding lingkungan development lokal (in progress, belum di-commit).
-> Fondasi repositori Fase 1 selesai dan terintegrasi ke `develop` (PR #1 merged). Scaffolding lokal Laravel 13, React + Vite + Tailwind CSS, PostgreSQL 18, dan Docker Compose sudah ada di branch kerja Fase 2, namun autentikasi, modul bisnis POS, dan deployment produksi **belum diimplementasikan**.
+A web-based Point of Sale (POS) application for managing retail operations, including products, inventory, sales transactions, cashier accounts, and business reports.
 
-## 1. Judul Proyek
+**Kasirna** is developed as a collaborative full-stack project using Laravel and React, with PostgreSQL as its primary database and Docker Compose for application orchestration.
 
-**Point of Sale Management System**
-Sistem manajemen point of sale berbasis web yang dikembangkan secara kolaboratif oleh enam anggota tim.
+---
 
-## 2. Deskripsi Proyek
+## Overview
 
-Point of Sale Management System adalah aplikasi web full-stack yang dirancang untuk membantu pemilik usaha dan kasir mengelola operasional penjualan secara terpusat. Aplikasi ini direncanakan mencakup pengelolaan produk, kategori, stok, transaksi penjualan, pembatalan transaksi, laporan penjualan, serta pengelolaan akun kasir.
+Kasirna provides a centralized platform for managing day-to-day store operations. It separates administrative responsibilities from cashier operations through role-based access control, while maintaining consistent inventory and transaction records.
 
-Repositori ini menggunakan strategi **monorepo**, yaitu backend Laravel dan frontend React berada dalam satu repositori dengan batas tanggung jawab yang jelas untuk setiap anggota tim.
+The application is designed around two user roles:
 
-## 3. Tujuan Proyek
+- **Owner** — manages store operations, products, inventory, cashier accounts, transaction cancellations, and business reports.
+- **Cashier** — handles product browsing, sales transactions, payments, transaction history, and cancellation requests.
 
-Tujuan utama proyek ini adalah:
+Authorization is enforced on the backend to ensure that access restrictions are not dependent solely on the frontend interface.
 
-1. Menyediakan sistem kasir yang terintegrasi untuk kebutuhan operasional toko.
-2. Memisahkan tanggung jawab antara pemilik usaha dan kasir melalui autentikasi dan otorisasi berbasis peran.
-3. Menyediakan pengelolaan produk, stok, transaksi, dan laporan yang konsisten.
-4. Menerapkan praktik pengembangan kolaboratif menggunakan Git, Pull Request, dan pembagian modul yang jelas.
-5. Menyediakan fondasi deployment yang dapat dioperasikan pada Linux VPS menggunakan Docker Compose dan Caddy.
+## Contributors
+- @fathurVoid (Farid Fathurrahman Hakim)
+- @zakiIIIII11 (Hilmi Zaki Ibrahim)
+- @kangti7 (M. Giast Al-Munawar)
+- @MAFK7 (M. Asad Farhan Khomeini)
+- @supiarianti (Supi Arianti)
+- @Zaadevx (Muhammad Zadit Taqwa Indana Zulva)
 
-## 4. Fitur Utama yang Direncanakan
 
-Fitur berikut **belum diimplementasikan** pada tahap ini:
+## Features
 
-- Autentikasi login dan logout menggunakan Laravel Sanctum.
-- Otorisasi berbasis peran untuk Owner dan Kasir.
-- Pengelolaan akun kasir oleh Owner.
-- Pengelolaan kategori dan produk.
-- Pengarsipan produk.
-- Pengelolaan stok dan riwayat pergerakan stok.
-- Katalog produk untuk kasir.
-- Keranjang belanja dan proses checkout.
-- Perhitungan pembayaran dan transaksi penjualan.
-- Riwayat transaksi.
-- Pengajuan dan persetujuan pembatalan transaksi.
-- Pembuatan struk, termasuk PDF dan struk thermal.
-- Laporan penjualan, laba kotor, dan statistik dashboard.
-- Ekspor laporan ke PDF dan Excel.
-- Pencatatan aktivitas pengguna melalui activity log.
-- Deployment produksi menggunakan Docker Compose, Caddy, dan HTTPS.
+### Authentication and Access Control
+- Login and logout using Laravel Sanctum SPA cookie authentication.
+- Role-based authorization for Owner and Cashier.
+- Protected application routes and backend endpoints.
+- Active account validation.
 
-## 5. Peran Pengguna
+### Product and Category Management
+- Create, view, update, and manage product categories.
+- Product catalog management.
+- Product archiving.
+- Product search and category filtering.
 
-### Owner
+### Inventory Management
+- Stock monitoring and adjustment.
+- Stock movement history.
+- Centralized stock operations through a stock service.
+- Stock consistency safeguards during sales and cancellation operations.
 
-Owner memiliki akses administratif yang lebih luas, termasuk:
+### Sales Management
+- Cashier product catalog.
+- Shopping cart and checkout workflow.
+- Cash payment processing.
+- Transaction history.
+- Historical product price snapshots.
+- Transaction cancellation requests and Owner approval.
 
-- Melihat dan mengelola operasional toko.
-- Mengelola akun kasir.
-- Mengelola kategori dan produk.
-- Melihat laporan penjualan dan laba.
-- Menyetujui atau menolak pembatalan transaksi.
+### Receipt Management
+- Transaction receipt generation.
+- PDF receipt support.
+- Thermal receipt printing support.
 
-### Kasir
+### Dashboard and Reporting
+- Sales statistics and dashboard summaries.
+- Sales reports with date, product, and cashier filters.
+- Gross profit calculations.
+- PDF and Excel report exports.
+- Role-specific dashboard access.
 
-Kasir memiliki akses operasional terbatas, termasuk:
+### Cashier Account Management
+- Create cashier accounts.
+- Activate and deactivate cashier accounts.
+- Reset cashier passwords.
+- Owner account protection to maintain at least one active Owner account.
 
-- Melakukan login dan logout.
-- Melihat katalog produk.
-- Membuat transaksi penjualan.
-- Memproses pembayaran.
-- Melihat riwayat transaksi sesuai hak akses.
-- Mengajukan pembatalan transaksi jika diperlukan.
+### Activity Logging
+- User activity recording for relevant application operations.
+- Activity records designed to support operational traceability.
 
-Pembatasan akses harus ditegakkan di backend, bukan hanya di antarmuka frontend.
+---
 
-## 6. Teknologi yang Digunakan
+## Technology Stack
 
-| Komponen | Keputusan |
+| Component | Technology |
 |---|---|
-| Backend | Laravel 13 |
-| Runtime PHP | PHP 8.5 |
-| Frontend | React |
-| Frontend tooling | Vite |
-| Styling | Tailwind CSS |
+| Backend Framework | Laravel 13 |
+| Backend Runtime | PHP 8.5 |
+| Frontend Library | React 19 |
+| Frontend Build Tool | Vite 8 |
+| CSS Framework | Tailwind CSS 4 |
 | Database | PostgreSQL 18 |
-| Autentikasi | Laravel Sanctum SPA Cookie Authentication |
-| Arsitektur API | REST API |
+| Authentication | Laravel Sanctum |
+| API Architecture | REST API |
 | Containerization | Docker |
-| Orkestrasi | Docker Compose |
-| Reverse proxy | Caddy |
-| Version control | Git + GitHub |
-| Strategi repositori | Monorepo |
+| Container Orchestration | Docker Compose |
+| Reverse Proxy | Caddy |
+| Deployment Infrastructure | Linux VPS |
+| Version Control | Git and GitHub |
 
-Keputusan teknologi di atas telah disetujui oleh tim. Perubahan terhadap stack memerlukan persetujuan eksplisit.
+The technology stack is based on decisions agreed upon by the development team.
 
-## 7. Gambaran Struktur Direktori
+## System Architecture
+
+Kasirna follows a monorepo architecture, keeping the backend and frontend in a single repository while maintaining separate application responsibilities.
+
+```text
+                 Client Browser
+                       |
+                       v
+                Caddy / HTTPS
+                       |
+                       v
+                React Frontend
+                       |
+                 REST API / SPA
+                       |
+                       v
+                Laravel Backend
+                       |
+                       v
+                 PostgreSQL
+```
+
+The application is containerized using Docker Compose.
+
+The production environment additionally uses Caddy as a reverse proxy and Cloudflare Tunnel for external connectivity.
+
+## Project Structure
 
 ```text
 pointOfSale/
-├── .dockerignore
-├── .editorconfig
-├── .gitattributes
 ├── .github/
 │   ├── ISSUE_TEMPLATE/
-│   │   ├── bug_report.md
-│   │   └── feature_request.md
 │   └── pull_request_template.md
-├── .gitignore
-├── .env.example                    # Template env Compose (root)
-├── README.md
-├── compose.yaml                    # Docker Compose lokal Phase 2
-├── backend/                        # Scaffold Laravel 13 (API)
-│   ├── .env.example
-│   ├── app/ bootstrap/ config/ database/
-│   ├── public/ resources/ routes/ storage/ tests/
-│   ├── artisan
-│   ├── composer.json
-│   └── ...
-├── frontend/                       # Scaffold React 19 + Vite 8 + Tailwind 4
-│   ├── index.html
-│   ├── package.json
-│   ├── vite.config.js
+├── backend/
+│   ├── app/
+│   ├── bootstrap/
+│   ├── config/
+│   ├── database/
+│   ├── public/
+│   ├── resources/
+│   ├── routes/
+│   ├── storage/
+│   └── tests/
+├── frontend/
+│   ├── public/
 │   └── src/
+│       ├── components/
+│       ├── ...
+│       └──
 ├── docker/
-│   ├── php/                        # Dockerfile/entrypoint/php.ini API lokal
-│   │   ├── Dockerfile
-│   │   ├── entrypoint.sh
-│   │   └── php.ini
-│   └── caddy/                      # Placeholder; Caddy produksi belum dikonfigurasi
-│       └── .gitkeep
-└── docs/
-    ├── architecture.md
-    ├── decisions.md
-    └── local-development.md
+│   ├── php/
+│   └── caddy/
+├── docs/
+├── compose.yaml
+├── compose.prod.yaml
+├── .env.example
+└── README.md
 ```
 
-Catatan:
+The directory structure is representative. Individual modules may contain additional directories and files as development progresses.
 
-- `backend/` berisi scaffold Laravel 13 untuk development lokal Docker; modul bisnis POS belum diimplementasikan.
-- `frontend/` berisi scaffold React + Vite + Tailwind CSS; UI/fitur POS belum diimplementasikan.
-- `compose.yaml` mendefinisikan service lokal `db`, `api`, dan `frontend`.
-- `docker/caddy/` masih placeholder; reverse proxy/HTTPS produksi belum dikonfigurasi.
-- File `.env` lokal dan `backend/.env` bersifat gitignored dan tidak boleh di-commit.
+## Getting Started
 
-## 8. Ringkasan Tanggung Jawab Tim
+### Prerequisites
 
-| Anggota | Tanggung Jawab Utama |
-|---|---|
-| Person 1 | Fondasi repositori, Docker, skeleton React, autentikasi dan otorisasi, integrasi Sanctum, pengelolaan akun kasir, activity logging, deployment VPS, Caddy, HTTPS, dokumentasi deployment |
-| Person 2 | Tujuh migrasi database utama, seeder utama, migrasi users, CRUD kategori, CRUD produk, pengarsipan produk |
-| Person 3 | Pergerakan stok, pengelolaan stok, StockService, penyesuaian dan riwayat stok |
-| Person 4 | Katalog produk untuk kasir, keranjang, checkout, perhitungan pembayaran, transaksi penjualan, riwayat transaksi |
-| Person 5 | Pengajuan pembatalan transaksi, persetujuan pembatalan, pembuatan struk, PDF receipt, thermal receipt |
-| Person 6 | Laporan penjualan, perhitungan laba kotor, statistik dashboard, ekspor PDF dan Excel |
-
-### Batas kepemilikan database
-
-- Person 2 memiliki tujuh migrasi database utama dan seeder utama, termasuk migrasi tabel `users`.
-- Person 1 tidak boleh membuat, mengganti, atau memodifikasi migrasi utama milik Person 2.
-- Tabel `activity_logs` dimiliki oleh Person 1 dan merupakan tabel terpisah. Migrasinya harus dikoordinasikan dengan Person 2 karena mereferensikan `users.id`.
-- Migrasi `activity_logs` belum dibuat pada tahap ini.
-
-## 9. Status Pengembangan Saat Ini
-
-### Sudah tersedia
-
-- Repositori Git telah diinisialisasi dan remote GitHub dikonfigurasi.
-- Struktur monorepo dasar dan dokumen fondasi Fase 1 tersedia.
-- PR #1 (Phase 1 foundation) merged ke `develop`.
-- Branch kerja Fase 2: `feature/docker-local-environment` (lokal, pekerjaan scaffolding belum di-commit/push/PR).
-- Scaffold Laravel 13 di `backend/` (migrasi default Laravel ada, belum dimodifikasi/dijalankan; ownership Person 2 tetap berlaku).
-- Scaffold React 19 + Vite 8 + Tailwind CSS 4 di `frontend/`.
-- Docker Compose lokal (`compose.yaml`) untuk `db` (PostgreSQL 18), `api` (PHP 8.5 CLI), `frontend` (Node 24).
-- Docker PHP lokal: `docker/php/Dockerfile`, `entrypoint.sh`, `php.ini`.
-- Vite dev proxy lokal: `/api`, `/sanctum`, `/up` -> `http://api:8000`.
-- Dokumentasi lokal: `docs/local-development.md`.
-
-### Belum tersedia / belum diimplementasikan
-
-- Laravel Sanctum SPA cookie authentication dan alur login/logout.
-- Middleware otorisasi peran Owner/Kasir.
-- Kontrak API POS dan endpoint bisnis.
-- Migrasi/seeder bisnis utama milik Person 2 (termasuk `users`) — belum dibuat/dijalankan oleh Person 1.
-- Modul POS: kategori, produk, stok, transaksi, pembatalan, struk, laporan, dashboard.
-- Konfigurasi Caddy, HTTPS, deployment VPS produksi.
-- Pengujian otomatis dan pipeline CI/CD.
-
-## 10. Rencana Instruksi Setup
-
-Instruksi setup lokal Docker Fase 2 tersedia di [`docs/local-development.md`](docs/local-development.md). Setup aplikasi bisnis POS lengkap masih belum tersedia.
-
-### Prasyarat (local dev Docker)
+The standard local development workflow requires:
 
 - Git
-- Docker Desktop (atau Docker Engine) dengan Docker Compose v2
-- Akses ke repositori GitHub
+- Docker Desktop or Docker Engine
+- Docker Compose v2
+- Access to the project repository
 
-Instalasi PHP/Composer/Node.js/PostgreSQL di host **tidak wajib** untuk workflow Docker lokal normal.
+Host-level PHP, Composer, Node.js, and PostgreSQL installations are not required for the normal Docker-based workflow.
 
-### Langkah setup lokal (Phase 2 scaffolding)
+### Installation
 
-1. Clone repositori dan checkout branch yang sesuai.
-2. Siapkan file environment Compose: salin `.env.example` menjadi `.env`.
-3. Jalankan `docker compose up -d --build`.
-4. Cek status dengan `docker compose ps`.
-5. Akses frontend: `http://localhost:5173`.
-6. Cek API health: `http://localhost:8000/up` (atau gunakan `APP_PORT` jika port 8000 konflik di Windows).
+**1. Clone the repository**
 
-### Belum tersedia / tidak boleh dijalankan
+```bash
+git clone https://github.com/fathurVoid/pointOfSale.git
+cd pointOfSale
+```
 
-- Migrasi/seeder bisnis POS (ownership Person 2) — **jangan dijalankan** selama Phase 2 tanpa koordinasi/persetujuan eksplisit.
-- Login/auth Sanctum, endpoint bisnis POS, transaksi, pembatalan, struk, dan laporan — belum diimplementasikan.
-- Konfigurasi Caddy/HTTPS/deployment VPS — belum dikonfigurasi.
+**2. Prepare the environment configuration**
 
-## 11. Alur Kerja Git
+```bash
+cp .env.example .env
+```
 
-Branch strategy yang disetujui:
+On Windows Command Prompt:
 
-- `main` — kode stabil yang siap produksi.
-- `develop` — branch integrasi.
-- `feature/*` — pengembangan fitur.
-- `fix/*` — perbaikan bug.
+```cmd
+copy .env.example .env
+```
 
-Semua integrasi dilakukan melalui Pull Request. Person 3 meninjau pekerjaan Person 1 dan Person 2.
+Configure the environment variables according to your local setup.
 
-Ketentuan:
+**3. Build and start the containers**
 
-- Jangan bekerja langsung di `main`.
-- Jangan menghapus atau force-push branch.
-- Jangan mengubah pengaturan branch protection tanpa persetujuan.
-- Setiap operasi Git yang mengubah state memerlukan persetujuan eksplisit.
+```bash
+docker compose up -d --build
+```
 
-## 12. Dokumentasi Terkait
+**4. Check container status**
 
-- [`docs/architecture.md`](docs/architecture.md) — arsitektur sistem dan batas keamanan.
-- [`docs/decisions.md`](docs/decisions.md) — keputusan teknis yang telah disetujui dan daftar keputusan yang belum diselesaikan.
+```bash
+docker compose ps
+```
 
-## Reporting (Person 6)
+**5. Access the application**
 
-Owner: Dashboard and Laporan (date, product and cashier filters, PDF/XLSX downloads). Cashier: own dashboard only. Sales use historical transaction item prices; cancelled transactions are excluded. Gross profit excludes operating expenses. See [report testing](docs/testing.md).
+| Service | Local Address |
+|---|---|
+| Frontend | http://localhost:5173 |
+| Backend Health Check | http://localhost:8000/up |
+| PostgreSQL | Internal Docker network |
+
+If port `8000` is already occupied, configure an available host port through the Compose environment settings.
+
+For additional setup instructions, see [`docs/local-development.md`](docs/local-development.md).
+
+## Development Workflow
+
+The project uses a branch-based Git workflow to support collaborative development and controlled integration.
+
+| Branch | Purpose |
+|---|---|
+| `main` | Stable production release |
+| `develop` | Integration branch |
+| `feature/*` | New feature development |
+| `fix/*` | Bug fixes and maintenance |
+
+All feature integration is performed through GitHub Pull Requests.
+
+Development guidelines:
+
+- Avoid committing directly to `main` or `develop`.
+- Create dedicated branches for individual features and fixes.
+- Review changes before merging Pull Requests.
+- Do not force-push shared branches.
+- Preserve existing application behavior when modifying shared components.
+- Coordinate database schema changes with the responsible team members.
+
+## Team Contributions
+
+Kasirna is developed collaboratively by six team members, with responsibilities distributed across the application's infrastructure and functional modules.
+
+| Team Member | Primary Responsibility |
+|---|---|
+| Person 1 | Repository foundation, local infrastructure, authentication, authorization, cashier account management, and activity logging |
+| Person 2 | Database foundation, migrations, seeders, categories, and product management |
+| Person 3 | Inventory infrastructure, stock management, and production deployment |
+| Person 4 | Cashier catalog, cart, checkout, payment processing, and sales transactions |
+| Person 5 | Transaction cancellation and receipt generation |
+| Person 6 | Dashboard, reporting, gross profit calculations, and report exports |
+
+Responsibilities may involve cross-team coordination, particularly for shared database structures, API contracts, and deployment dependencies.
+
+## Production Deployment
+
+The production environment is designed to run on a Linux VPS using Docker Compose.
+
+Production infrastructure includes:
+
+- Docker Compose for application services.
+- Laravel API container.
+- React frontend served through the production web stack.
+- PostgreSQL database.
+- Caddy reverse proxy.
+- Cloudflare Tunnel for external connectivity.
+- HTTPS support.
+
+Production configuration is maintained separately from the local development environment.
+
+Sensitive configuration files, including production environment variables and credentials, must never be committed to the repository.
+
+See [`compose.prod.yaml`](compose.prod.yaml) and the deployment documentation for infrastructure configuration.
+
+## Project Documentation
+
+Additional technical documentation is maintained in the `docs/` directory.
+
+| Document | Description |
+|---|---|
+| [`docs/architecture.md`](docs/architecture.md) | System architecture and application boundaries |
+| [`docs/decisions.md`](docs/decisions.md) | Technical decisions and unresolved design considerations |
+| [`docs/local-development.md`](docs/local-development.md) | Local Docker development setup |
+| [`docs/testing.md`](docs/testing.md) | Testing documentation and related procedures |
+
+## Security and Data Integrity
+
+The project follows several core principles:
+
+- Backend-enforced authentication and authorization.
+- Separation of Owner and Cashier permissions.
+- Protection against unauthorized transaction and inventory operations.
+- Consistent stock updates through centralized business services.
+- Historical transaction price preservation.
+- Controlled transaction cancellation and stock restoration.
+- Protection against removing the last active Owner account.
+- Separation of local and production environment configuration.
+
+## Project Status
+
+Kasirna has progressed beyond its initial infrastructure and scaffolding phases. Core application modules, transaction workflows, reporting, and production infrastructure have been developed and integrated into the development branch.
+
+The repository continues to evolve through feature integration, testing, maintenance, and controlled production releases.
+
+---
+
+**Repository:** [github.com/fathurVoid/pointOfSale](https://github.com/fathurVoid/pointOfSale)
+
+**Application:** Kasirna — Point of Sale Management System
